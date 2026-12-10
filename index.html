@@ -58,7 +58,7 @@ const SB=(on,cls='')=>`<i class="b ${cls} ${on?'on':''}">`;
 function bars(){let x=[];for(let i=0;i<10;i++)x.push(22+27*i);for(let i=0;i<5;i++)x.push(343+23*i);for(let i=0;i<5;i++)x.push(497+23*i);x.push(1158);return x.map(v=>`<span class="bar" style="left:${v}px"></span>`).join('')+'<span class="bl" style="position:absolute;left:22px;bottom:34px;width:8px;height:16px;background:#1B1430"></span>'}
 const code=s=>s.split('').map(c=>`<span class="cs" style="width:9px;height:9px;border:1px solid #1B1430;background:${c=='1'?'#1B1430':'#fff'}"></span>`).join('');
 function codeBox(n){return `<div style="position:absolute;right:28px;bottom:14px;display:flex;align-items:center;gap:6px;font-size:9px">시트 코드 · ${n}쪽<span style="display:flex;gap:3px">${code(n==1?'10110010':'10110011')}</span></div>`}
-function front(a,ia){const e=ex,i=a.info;const fld=(k,w,lab)=>ia?`<input data-f="${k}" value="${esc(i[k]||'')}" style="width:${w}px" aria-label="${lab}">`:`<span style="display:inline-block;width:${w}px"></span>`;
+function front(a,ia,prn){const e=prn?{...ex,year:'',term:'',examName:'',subject:''}:ex,i=a.info;const fld=(k,w,lab)=>ia?`<input data-f="${k}" value="${esc(i[k]||'')}" style="width:${w}px" aria-label="${lab}">`:`<span style="display:inline-block;width:${w}px"></span>`;
  let h=`<div class="sheet ${ia?'ia':''}" data-p="1">${bars()}
  <div style="position:absolute;left:37px;top:64px;width:244px;display:flex;flex-direction:column;gap:8px">
  <div style="text-align:center;font-size:${(e.school||'').length>9?20:26}px;font-weight:700;letter-spacing:.1em;line-height:50px;height:50px;white-space:nowrap">${esc(e.school)||'(학교/기관명)'}</div>
@@ -250,9 +250,9 @@ function pSetup(){if(!ex){const e=newExam();db.exams.push(e);useExam(e.id);save(
  document.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{const k=b.dataset.fl;pick(k=='k'?'.omrkey,.json':k=='r'?'.omrlist,.json,.csv,.txt':'.omrexam,.json',(t,n)=>{try{if(k=='r'&&!/\.(omrlist|json)$/.test(n)){const tk=t.split(/[,\s]+/).map(parseTok).filter(x=>x&&x.id);e.roster=tk}else{const j=JSON.parse(t);if(k=='k'){if(j.kind!='omrkey')throw 0;e.key=j.key||j.data;if(j.crit)e.crit=j.crit}else if(k=='r'){if(j.kind!='omrlist')throw 0;e.roster=j.roster.map(x=>typeof x=='string'?{id:x}:x)}else{if(j.kind!='omrexam')throw 0;const keep={id:e.id,subs:e.subs,ord:e.ord};Object.assign(e,j.exam,keep)}}save();pSetup()}catch(_){alert('이 파일은 읽을 수 없습니다. 파일 종류를 확인해 주세요.')}})});}
 /* ---------- print ---------- */
 function pPrint(){if(!ex)return go('setup');mount(`<div class="row sp"><h1>인쇄용 OMR 용지</h1><button class="btn" id="pg">인쇄 / PDF 저장</button></div><div class="mut">가로형 2쪽 (앞면·뒷면). 학교·기관 이름과 시험 문구는 시험 만들기에서 정한 값으로 인쇄돼요. 인쇄할 때 ‘배경 그래픽’을 켜고 배율은 100%, 양면 인쇄를 선택하세요.</div>
- <div class="sc pv"><div style="font-weight:700;margin-bottom:6px">1쪽 · 앞면</div>${front(blank(),0)}<div style="font-weight:700;margin:12px 0 6px">2쪽 · 뒷면 (서술형 1–5)</div>${back(blank(),0)}</div>
+ <div class="sc pv"><div style="font-weight:700;margin-bottom:6px">1쪽 · 앞면</div>${front(blank(),0,1)}<div style="font-weight:700;margin:12px 0 6px">2쪽 · 뒷면 (서술형 1–5)</div>${back(blank(),0)}</div>
  <ul class="mut" style="line-height:1.8;margin:0"><li>위쪽 판독선: 열 위치·기울기 보정 · 왼쪽 아래 기준점: 방향 확인 · 시트 코드: 시험과 쪽 구분</li><li>과목코드·학년·반·번호 칸: 로그인 계정이 없는 학생도 식별</li></ul>`,'setup');
- $('#pg').onclick=()=>{const pa=$('#pa');pa.innerHTML=`<div class="pg">${front(blank(),0)}</div><div class="pg">${back(blank(),0)}</div>`;pa.classList.remove('hide');window.print();setTimeout(()=>pa.classList.add('hide'),400)}}
+ $('#pg').onclick=()=>{const pa=$('#pa');pa.innerHTML=`<div class="pg">${front(blank(),0,1)}</div><div class="pg">${back(blank(),0)}</div>`;pa.classList.remove('hide');window.print();setTimeout(()=>pa.classList.add('hide'),400)}}
 /* ---------- 학생 온라인 마킹 ---------- */
 let ma=blank(),mpage=1,mdone=false;
 const dkey=()=>'omr.draft.'+(ex?ex.id:'')+'.'+(user.email||'local');

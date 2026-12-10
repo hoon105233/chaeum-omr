@@ -1,0 +1,160 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>채움 OMR</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#6B46B8">
+<style>
+:root{--p:#6B46B8;--pl:#EAE2F8;--tx:#4A2A8A;--bg:#f6f2fc}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Malgun Gothic',sans-serif;background:var(--bg);color:#222}
+header{background:var(--p);color:#fff;padding:10px 16px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+header b{font-size:18px;margin-right:12px}header button{background:transparent;color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:14px}
+header button.on{background:#fff;color:var(--p);font-weight:700}
+main{padding:16px;max-width:1240px;margin:auto}.card{background:#fff;border:1px solid #ddd2f2;border-radius:12px;padding:16px;margin-bottom:14px}
+h3{margin:0 0 10px;color:var(--tx)}label{display:inline-block;font-size:13px;margin:4px 10px 4px 0;color:#555}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #cbbfe6;border-radius:6px}input[type=number]{width:70px}
+.btn{background:var(--p);color:#fff;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}.btn.s{background:var(--pl);color:var(--tx)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}table{border-collapse:collapse;font-size:13px}td,th{border:1px solid #ddd2f2;padding:4px 8px}th{background:var(--pl)}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}.keys div{display:flex;gap:4px;align-items:center;font-size:12px}.keys input{width:44px}.keys input.pt{width:46px}
+.hide{display:none}.note{font-size:12px;color:#777}
+.sheet{position:relative;width:1123px;height:794px;background:#fff;border:2px solid var(--p);color:var(--tx);font-size:11px;overflow:hidden;margin:0 auto 12px}
+.sheet *{position:absolute}.sheet .tm{background:#000;height:6px;width:14px}.sheet .t{white-space:nowrap}
+.b{display:block;width:9px;height:17px;border:1px solid var(--p);border-radius:5px;font-size:7px;line-height:15px;text-align:center;color:var(--p);font-style:normal;background:#fff}
+.b.on{background:#222;color:#222;border-color:#000}.ia .b{cursor:pointer}.box{border:1px solid var(--p);background:#fff}
+.sheet textarea{border:0;resize:none;font-size:13px;width:100%;height:100%;background:transparent}
+.sheet input.sh{border:0;border-bottom:1px solid var(--p);padding:0;font-size:12px}
+.sc{overflow:auto;background:#eee;border-radius:8px;padding:10px}
+@media print{@page{size:A4 landscape;margin:0}body{background:#fff}header,main>section,.noprint{display:none!important}main{padding:0;max-width:none}#pa{display:block!important}#pa .sheet{margin:0;border:0;page-break-after:always;transform-origin:0 0}}
+</style></head><body>
+<header><b>채움 OMR</b>
+<button data-t="setup" class="on">시험 설정</button><button data-t="print">OMR 인쇄</button><button data-t="mark">온라인 마킹</button><button data-t="grade">수기 채점</button><button data-t="result">결과·파일</button></header>
+<main>
+<section id="t-setup"></section><section id="t-print" class="hide"></section><section id="t-mark" class="hide"></section><section id="t-grade" class="hide"></section><section id="t-result" class="hide"></section>
+<div id="pa" class="hide"></div></main>
+<script>
+const $=s=>document.querySelector(s),LS=localStorage;
+const DEF={school:'',year:new Date().getFullYear(),term:'2',examName:'2회고사',subject:'',scode:'',nC:40,nS:5,nE:5,
+ sets:{A:{c:[],s:[],ptC:[],ptS:[],ptE:[]},B:{c:[],s:[],ptC:[],ptS:[],ptE:[]}},roster:[]};
+let ex=JSON.parse(LS['omr.exam']||'null')||JSON.parse(JSON.stringify(DEF));
+let subs=JSON.parse(LS['omr.subs']||'[]'),ord=JSON.parse(LS['omr.ord']||'{}');
+let curSet='A';
+const save=()=>{LS['omr.exam']=JSON.stringify(ex);LS['omr.subs']=JSON.stringify(subs);LS['omr.ord']=JSON.stringify(ord)};
+const dl=(name,txt,type='application/json')=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()};
+const pick=(accept,cb,multi)=>{const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=async()=>{for(const f of i.files)cb(await f.text(),f.name)};i.click()};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nm=n=>Array.from({length:n},(_,i)=>i);
+/* tabs */
+document.querySelectorAll('header button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+function show(t){document.querySelectorAll('header button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!='t-'+t));({setup:rSetup,print:rPrint,mark:rMark,grade:rGrade,result:rResult})[t]()}
+/* ---- sheet renderer ---- */
+function bub(x,y,attr,v,on){return `<i class="b${on?' on':''}" style="left:${x}px;top:${y}px" ${attr} data-v="${v}">${v}</i>`}
+function grid(x,y,name,cols,a){let h='';for(let c=0;c<cols;c++){const cur=(a.info[name]||'')[c];h+=`<span class="t" style="left:${x+c*14}px;top:${y-18}px;width:12px"><div class="box" style="left:0;top:0;width:12px;height:14px;position:absolute;text-align:center;font-size:10px">${cur??''}</div></span>`;
+ for(let d=0;d<10;d++)h+=`<i class="b${cur==d?' on':''}" style="left:${x+c*14}px;top:${y+d*14}px;width:12px;height:12px;line-height:10px;border-radius:6px" data-g="${name}" data-c="${c}" data-v="${d}">${d}</i>`}return h}
+function front(a,ia){const e=ex;let h=`<div class="sheet ${ia?'ia':''}" data-p="1">`;
+ for(let i=0;i<48;i++)h+=`<span class="tm" style="left:${300+i*17}px;top:6px"></span>`;
+ for(let i=0;i<4;i++)h+=`<span class="tm" style="left:6px;top:${60+i*200}px;width:6px;height:14px"></span>`;
+ h+=`<span class="tm" style="left:1100px;top:10px"></span><span class="tm" style="left:1100px;top:772px"></span>`;
+ for(let i=0;i<3;i++)h+=`<span class="box" style="left:${24+i*12}px;top:10px;width:9px;height:9px;background:#000"></span>`;
+ // left panel
+ h+=`<div class="box" style="left:20px;top:26px;width:262px;height:745px"></div>
+ <div class="t" style="left:30px;top:34px;font-size:15px;font-weight:700;width:244px;text-align:center;white-space:normal">${esc(e.school)||'(학교/기관명)'}</div>
+ <div class="t" style="left:30px;top:60px;font-size:11px;width:244px;text-align:center">${esc(e.year)}년 ${esc(e.term)}학기 ${esc(e.examName)}</div>
+ <div class="t" style="left:30px;top:84px">과목명&nbsp; <b style="font-size:13px">${esc(e.subject)}</b></div>
+ <div class="t" style="left:30px;top:106px">제 ${ia?`<input class="sh" id="f_g" style="position:static;width:24px" value="${esc(a.info.gr||'')}">`:'___'}학년 ${ia?`<input class="sh" id="f_c" style="position:static;width:24px" value="${esc(a.info.cl||'')}">`:'___'}반 ${ia?`<input class="sh" id="f_n" style="position:static;width:30px" value="${esc(a.info.no||'')}">`:'___'}번</div>
+ <div class="t" style="left:30px;top:130px">이름 ${ia?`<input class="sh" id="f_nm" style="position:static;width:150px" value="${esc(a.info.name||'')}">`:'________________'}</div>`;
+ const gx=34,gy=190;
+ [['과목코드',2,'sc'],['학년',1,'gr'],['반',2,'cl'],['번호',2,'no'],['서술형점수',3,'es']].forEach(([l,c,n],k)=>{const x=gx+[0,40,70,112,154][k];h+=`<div class="t" style="left:${x-2}px;top:${gy-40}px;font-size:9px">${l}</div>`+grid(x,gy,n,c,a)});
+ h+=`<div class="t" style="left:34px;top:350px">결시 <span class="box" style="position:absolute;left:34px;top:-3px;width:16px;height:16px"></span></div>
+ <div class="t" style="left:30px;top:600px;font-size:10px;line-height:15px;white-space:normal;width:244px;position:absolute">유의사항 ① 컴퓨터용 사인펜으로 보기와 같이 칠할 것. ② 수정 시 수정테이프 사용, 낙서·훼손 금지. ③ 서술형은 뒷면 지정 영역에 작성. ④ 시험 종료 전 마킹 확인.</div>
+ <div class="t" style="left:30px;top:740px">감독관 확인 <span class="box" style="position:absolute;left:70px;top:-6px;width:90px;height:22px"></span></div>`;
+ // choice
+ const nC=e.nC;for(let col=0;col<2;col++){const half=Math.ceil(nC/2);h+=`<div class="t" style="left:${312+col*300}px;top:30px;font-weight:700">선택형 ${col*half+1}–${Math.min(nC,(col+1)*half)}</div>`;
+  for(let r=0;r<half;r++){const q=col*half+r;if(q>=nC)break;const y=56+r*35+Math.floor(r/5)*5;if(r%5==0&&r)h+=`<div style="left:${306+col*300}px;top:${y-6}px;width:270px;border-top:1px dashed var(--p)"></div>`;
+   h+=`<div class="t" style="left:${312+col*300}px;top:${y+2}px;width:22px;text-align:right;font-size:12px">${q+1}</div>`;for(let k=1;k<=5;k++)h+=bub(344+col*300+(k-1)*28,y,`data-q="${q}"`,k,a.c[q]==k)}}
+ // short
+ h+=`<div class="t" style="left:925px;top:30px;font-weight:700">단답형</div>`;
+ for(let q=0;q<e.nS;q++){const y=56+q*130;h+=`<div class="t" style="left:915px;top:${y}px;font-size:12px">${q+1}</div><div class="box" style="left:935px;top:${y-4}px;width:160px;height:110px">${ia?`<textarea data-s="${q}">${esc(a.s[q]||'')}</textarea>`:''}</div>`}
+ return h+'</div>'}
+function back(a,ia){const e=ex;let h=`<div class="sheet ${ia?'ia':''}" data-p="2">`;
+ for(let i=0;i<48;i++)h+=`<span class="tm" style="left:${40+i*21}px;top:6px"></span>`;
+ h+=`<div class="t" style="left:20px;top:18px;font-weight:700;font-size:13px">서술형 · ${esc(e.school)} ${esc(e.year)}년 ${esc(e.term)}학기 ${esc(e.examName)} ${esc(e.subject)}</div>`;
+ const L=[[20,58,540,320],[20,402,540,320]],R=[[576,58,525,220],[576,298,525,200],[576,518,525,205]];
+ for(let q=0;q<e.nE;q++){const b=(q<2?L[q]:R[q-2])||[20,740,500,30];h+=`<div class="t" style="left:${b[0]+4}px;top:${b[1]-14}px;font-weight:700">서술형 ${q+1}</div><div class="box" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px">${ia?`<textarea data-e="${q}">${esc(a.e[q]||'')}</textarea>`:''}</div>`}
+ return h+'</div>'}
+const blank=()=>({c:[],s:[],e:[],info:{}});
+/* ---- setup ---- */
+function rSetup(){const e=ex,S=e.sets[curSet];const T=$('#t-setup');
+ const keyGrid=(arr,ptArr,n,lab,type)=>`<div class="keys">${nm(n).map(i=>`<div>${lab}${i+1}<input data-k="${type}" data-i="${i}" value="${esc(arr[i]??'')}" ${type=='c'?'maxlength=1':''}><input class="pt" data-pt="${type}" data-i="${i}" value="${esc(ptArr[i]??'')}" placeholder="점"></div>`).join('')}</div>`;
+ T.innerHTML=`<div class="card"><h3>시험 정보 (OMR 상단에 인쇄됨)</h3>
+ <label>학교/기관명 <input id="s_school" size=28 value="${esc(e.school)}"></label><label>연도 <input id="s_year" type=number value="${e.year}"></label><label>학기 <input id="s_term" type=number value="${esc(e.term)}"></label><label>시험명 <input id="s_exam" value="${esc(e.examName)}"></label><br>
+ <label>과목명 <input id="s_subj" value="${esc(e.subject)}"></label><label>과목코드 <input id="s_scode" value="${esc(e.scode)}" style="width:50px"></label>
+ <label>선택형 <input id="s_nc" type=number value="${e.nC}" max=40></label><label>단답형 <input id="s_ns" type=number value="${e.nS}" max=5></label><label>서술형 <input id="s_ne" type=number value="${e.nE}" max=5></label>
+ <div class="note">연도·학기·시험명은 자유롭게 바꿀 수 있어. 입력하면 자동 저장돼.</div></div>
+ <div class="card"><h3>정답 세트</h3><div class="row">${['A','B'].map(k=>`<button class="btn ${k==curSet?'':'s'}" data-set="${k}">${k}형</button>`).join('')}
+ <button class="btn s" id="k_paste">정답 한 줄 입력</button><button class="btn s" id="k_save">정답 파일 저장(.omrkey)</button><button class="btn s" id="k_load">정답 파일 불러오기</button></div><br>
+ <b>선택형</b> (정답 1–5 / 배점)${keyGrid(S.c,S.ptC,e.nC,'','c')}<br><b>단답형</b> (정답은 | 로 복수 허용 / 배점)${keyGrid(S.s,S.ptS,e.nS,'단','s')}<br><b>서술형</b> (배점만)${keyGrid([],S.ptE,e.nE,'서','e')}</div>
+ <div class="card"><h3>응시 대상</h3><textarea id="r_in" rows=4 cols=60 placeholder="학번(예: 1121 홍길동) 또는 이메일을 쉼표·공백·줄바꿈으로 구분해 붙여넣기"></textarea><br>
+ <div class="row"><button class="btn" id="r_add">추가</button><button class="btn s" id="r_save">명단 저장(.omrlist)</button><button class="btn s" id="r_load">명단 불러오기</button><button class="btn s" id="r_clear">비우기</button><span class="note">현재 ${e.roster.length}명 (로그인 없는 종이 응시자도 학번으로 매칭)</span></div>
+ <div class="note" style="margin-top:6px">${esc(e.roster.slice(0,60).join(', '))}${e.roster.length>60?' …':''}</div></div>
+ <div class="card"><h3>시험 전체 설정 파일</h3><div class="row"><button class="btn" id="x_save">시험 저장(.omrexam)</button><button class="btn s" id="x_load">시험 불러오기</button><button class="btn s" id="x_reset">새 시험</button></div></div>`;
+ const bind=(id,k,num)=>$(id).oninput=ev=>{ex[k]=num?+ev.target.value:ev.target.value;save()};
+ bind('#s_school','school');bind('#s_year','year',1);bind('#s_term','term');bind('#s_exam','examName');bind('#s_subj','subject');bind('#s_scode','scode');
+ [['#s_nc','nC',40],['#s_ns','nS',5],['#s_ne','nE',5]].forEach(([i,k,m])=>$(i).onchange=ev=>{ex[k]=Math.max(0,Math.min(m,+ev.target.value||0));save();rSetup()});
+ T.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{curSet=b.dataset.set;rSetup()});
+ T.querySelectorAll('[data-k]').forEach(i=>i.oninput=()=>{const t=i.dataset.k;S[t][+i.dataset.i]=t=='c'?(i.value.replace(/[^1-5]/g,'')||''):i.value;save()});
+ T.querySelectorAll('[data-pt]').forEach(i=>i.oninput=()=>{const m={c:'ptC',s:'ptS',e:'ptE'}[i.dataset.pt];S[m][+i.dataset.i]=i.value===''?'':parseFloat(i.value);save()});
+ $('#k_paste').onclick=()=>{const v=prompt('선택형 정답을 순서대로 붙여넣기 (예: 3 1 4 2 5 ... 또는 31425...)');if(v==null)return;const d=v.replace(/[^1-5]/g,'').split('');S.c=d.slice(0,ex.nC);save();rSetup()};
+ $('#k_save').onclick=()=>dl(`${e.subject||'정답'}_${curSet}형.omrkey`,JSON.stringify({kind:'omrkey',set:curSet,data:S}));
+ $('#k_load').onclick=()=>pick('.omrkey,.json',t=>{const j=JSON.parse(t);if(j.kind!='omrkey')return alert('정답 파일이 아니야');ex.sets[curSet]=j.data;save();rSetup()});
+ $('#r_add').onclick=()=>{const t=$('#r_in').value.split(/[,\n\t]+/).map(s=>s.trim()).filter(Boolean);const set=new Set(ex.roster);t.forEach(x=>set.add(x));ex.roster=[...set];save();rSetup()};
+ $('#r_clear').onclick=()=>{if(confirm('명단을 비울까?')){ex.roster=[];save();rSetup()}};
+ $('#r_save').onclick=()=>dl(`${e.subject||'응시대상'}.omrlist`,JSON.stringify({kind:'omrlist',roster:ex.roster}));
+ $('#r_load').onclick=()=>pick('.omrlist,.json,.csv,.txt',(t,n)=>{if(n.endsWith('.omrlist')||n.endsWith('.json')){ex.roster=JSON.parse(t).roster||[]}else{ex.roster=[...new Set(t.split(/[,\n\t]+/).map(s=>s.trim()).filter(Boolean))]}save();rSetup()});
+ $('#x_save').onclick=()=>dl(`${e.subject||'시험'}_${e.examName}.omrexam`,JSON.stringify({kind:'omrexam',data:ex}));
+ $('#x_load').onclick=()=>pick('.omrexam,.json',t=>{const j=JSON.parse(t);if(j.kind!='omrexam')return alert('시험 파일이 아니야');ex=j.data;save();rSetup()});
+ $('#x_reset').onclick=()=>{if(confirm('현재 시험 설정을 지우고 새로 시작할까? (저장 안 한 내용은 사라져)')){ex=JSON.parse(JSON.stringify(DEF));save();rSetup()}}}
+/* ---- print ---- */
+function rPrint(){$('#t-print').innerHTML=`<div class="card noprint"><h3>OMR 인쇄 (가로 A4, 앞·뒤)</h3><div class="row"><button class="btn" id="p_go">인쇄 / PDF 저장</button><span class="note">인쇄 대화상자에서 '배경 그래픽' 켜고 배율 100%, 양면 인쇄를 선택해.</span></div></div><div class="sc"><div id="pv"></div></div>`;
+ const h=front(blank(),0)+back(blank(),0);$('#pv').innerHTML=h;
+ $('#p_go').onclick=()=>{const pa=$('#pa');pa.innerHTML=h;pa.classList.remove('hide');window.print();setTimeout(()=>pa.classList.add('hide'),300)}}
+/* ---- online mark ---- */
+let ma=blank(),mset='A',mpage=1;
+function rMark(){const T=$('#t-mark');T.innerHTML=`<div class="card"><div class="row"><label>유형 <select id="m_set"><option>A</option><option>B</option></select></label><button class="btn s" data-pg="1">앞면</button><button class="btn s" data-pg="2">뒷면</button><button class="btn" id="m_sub">제출 파일 만들기</button><span class="note">종이와 같은 모양으로 마킹. 제출 파일(.omrsub)을 교사에게 전달하면 교사가 결과 탭에서 불러와. (로그인 제출은 다음 단계)</span></div></div><div class="sc"><div id="mv"></div></div>`;
+ $('#m_set').value=mset;$('#m_set').onchange=e=>mset=e.target.value;
+ T.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{mpage=+b.dataset.pg;drawM()});
+ $('#m_sub').onclick=()=>{collect();if(!ma.info.name&&!ma.info.no)return alert('학년·반·번·이름을 입력해줘');const o={kind:'omrsub',id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),set:mset,exam:ex.examName,subject:ex.subject,...JSON.parse(JSON.stringify(ma)),t:Date.now()};
+  dl(`${ma.info.gr||''}${String(ma.info.cl||'').padStart(2,'0')}${String(ma.info.no||'').padStart(2,'0')}_${ma.info.name||''}.omrsub`,JSON.stringify(o));subs.push(o);save();alert('제출 파일을 저장했어. 교사에게 전달해줘.')};
+ drawM()}
+function collect(){const v=s=>{const x=$(s);return x?x.value:undefined};const i=ma.info;if($('#f_g')){i.gr=v('#f_g');i.cl=v('#f_c');i.no=v('#f_n');i.name=v('#f_nm')}document.querySelectorAll('[data-s]').forEach(t=>ma.s[+t.dataset.s]=t.value);document.querySelectorAll('[data-e]').forEach(t=>ma.e[+t.dataset.e]=t.value)}
+function drawM(){collect();$('#mv').innerHTML=mpage==1?front(ma,1):back(ma,1);
+ $('#mv').onclick=e=>{const b=e.target.closest('.b');if(!b)return;if(b.dataset.q!=null){const q=+b.dataset.q,v=+b.dataset.v;ma.c[q]=ma.c[q]==v?undefined:v}else if(b.dataset.g){const n=b.dataset.g,c=+b.dataset.c,w={sc:2,gr:1,cl:2,no:2,es:3}[n];let s=(ma.info[n]||'').padEnd(w,' ').split('');s[c]=s[c]==b.dataset.v?' ':b.dataset.v;ma.info[n]=s.join('').trimEnd()}drawM()};
+ // keep text fields synced with grid
+ const gi=$('#f_g');if(gi)['f_g','f_c','f_n'].forEach(id=>$('#'+id).oninput=()=>{collect()})}
+/* ---- scoring ---- */
+function score(s){const K=ex.sets[s.set||'A'],g=s.g||{};let c=0,sh=0,es=0;
+ nm(ex.nC).forEach(i=>{if(K.c[i]&&String(s.c[i])==K.c[i])c+=+K.ptC[i]||0});
+ nm(ex.nS).forEach(i=>{let v=g['s'+i];if(v==null&&K.s[i]){const acc=String(K.s[i]).split('|').map(x=>x.trim().replace(/\s/g,'').toLowerCase());v=acc.includes(String(s.s[i]||'').trim().replace(/\s/g,'').toLowerCase())?(+K.ptS[i]||0):0}sh+=+v||0});
+ nm(ex.nE).forEach(i=>es+=+g['e'+i]||0);return{c,sh,es,t:c+sh+es}}
+/* ---- grading ---- */
+let gq='e0';
+function rGrade(){const T=$('#t-grade');const opts=[...nm(ex.nS).map(i=>['s'+i,'단답형 '+(i+1)]),...nm(ex.nE).map(i=>['e'+i,'서술형 '+(i+1)])];
+ if(!opts.find(o=>o[0]==gq))gq=(opts[0]||['e0'])[0];const t=gq[0],i=+gq.slice(1),K=ex.sets.A,max=(t=='s'?K.ptS:K.ptE)[i];
+ let ids=subs.map(s=>s.id);if(!ord[gq]||ord[gq].length!=ids.length||ids.some(x=>!ord[gq].includes(x))){const keep=(ord[gq]||[]).filter(x=>ids.includes(x)),rest=ids.filter(x=>!keep.includes(x));for(let k=rest.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[rest[k],rest[j]]=[rest[j],rest[k]]}ord[gq]=keep.concat(rest);save()}
+ const list=ord[gq];let pos=Math.min(+(T.dataset.pos||0),Math.max(0,list.length-1));
+ T.innerHTML=`<div class="card"><div class="row"><label>문항 <select id="g_q">${opts.map(o=>`<option value="${o[0]}" ${o[0]==gq?'selected':''}>${o[1]}</option>`).join('')}</select></label><span class="note">학생 정보는 숨겨져 있고 순서는 무작위야. 한 번에 한 명씩 채점해.</span></div></div>
+ ${list.length?`<div class="card"><b>답안 ${pos+1} / ${list.length}</b> <span class="note">(배점 ${max||'?'}점)</span><div style="white-space:pre-wrap;border:1px solid #ddd2f2;border-radius:8px;padding:12px;margin:10px 0;min-height:120px;font-size:15px" id="g_ans"></div>
+ <div class="row"><label>점수 <input id="g_sc" type=number step=0.1 min=0 ${max!==''&&max!=null?`max=${max}`:''} style="width:90px"></label><button class="btn" id="g_ok">저장 후 다음</button><button class="btn s" id="g_prev">이전</button><button class="btn s" id="g_skip">건너뛰기</button></div></div>`:'<div class="card">아직 제출된 답안이 없어. 결과·파일 탭에서 .omrsub 파일을 불러와줘.</div>'}`;
+ $('#g_q').onchange=e=>{gq=e.target.value;T.dataset.pos=0;rGrade()};if(!list.length)return;
+ const s=subs.find(x=>x.id==list[pos]);$('#g_ans').textContent=(t=='s'?s.s[i]:s.e[i])||'(무응답)';const cur=(s.g||{})[gq];$('#g_sc').value=cur??'';
+ const go=d=>{T.dataset.pos=(pos+d+list.length)%list.length;rGrade()};
+ $('#g_ok').onclick=()=>{const v=$('#g_sc').value;if(v==='')return alert('점수를 입력해줘 (0도 입력)');s.g=s.g||{};s.g[gq]=Math.round(parseFloat(v)*100)/100;save();if(pos<list.length-1)go(1);else{alert('마지막 답안까지 채점했어');rGrade()}};
+ $('#g_prev').onclick=()=>go(-1);$('#g_skip').onclick=()=>go(1)}
+/* ---- results ---- */
+function rResult(){const T=$('#t-result');const rows=subs.map(s=>{const r=score(s),i=s.info||{};return`<tr><td>${esc(i.gr||'')}${String(i.cl||'').padStart(2,'0')}${String(i.no||'').padStart(2,'0')}</td><td>${esc(i.name||'')}</td><td>${s.set||'A'}</td><td>${r.c}</td><td>${r.sh}</td><td>${r.es}</td><td><b>${Math.round(r.t*100)/100}</b></td><td><button data-d="${s.id}" class="btn s">삭제</button></td></tr>`}).join('');
+ T.innerHTML=`<div class="card"><h3>제출 불러오기·저장</h3><div class="row"><button class="btn" id="r_imp">제출 파일(.omrsub) 불러오기</button><button class="btn s" id="r_arc">결과 보관 파일 저장(.omr)</button><button class="btn s" id="r_arcl">결과 보관 파일 불러오기</button><button class="btn s" id="r_csv">성적 CSV</button></div>
+ <div class="note">파일로 저장해 두면 Firebase 데이터를 비워 용량을 아낄 수 있어. (Firebase 연동은 다음 단계)</div></div>
+ <div class="card"><h3>성적 (${subs.length}명)</h3><table><tr><th>학번</th><th>이름</th><th>유형</th><th>선택형</th><th>단답형</th><th>서술형</th><th>합계</th><th></th></tr>${rows}</table></div>`;
+ $('#r_imp').onclick=()=>pick('.omrsub,.json',t=>{const o=JSON.parse(t);if(o.kind=='omrsub'&&!subs.find(x=>x.id==o.id))subs.push(o);save();rResult()},1);
+ $('#r_arc').onclick=()=>dl(`${ex.subject||'시험'}_${ex.examName}_결과.omr`,JSON.stringify({kind:'omr',exam:ex,subs}));
+ $('#r_arcl').onclick=()=>pick('.omr',t=>{const j=JSON.parse(t);if(j.kind!='omr')return alert('보관 파일이 아니야');ex=j.exam;subs=j.subs;save();rResult()});
+ $('#r_csv').onclick=()=>{const L=['학번,이름,유형,선택형,단답형,서술형,합계'];subs.forEach(s=>{const r=score(s),i=s.info||{};L.push([`${i.gr||''}${String(i.cl||'').padStart(2,'0')}${String(i.no||'').padStart(2,'0')}`,i.name||'',s.set||'A',r.c,r.sh,r.es,r.t].join(','))});dl('성적.csv','﻿'+L.join('\n'),'text/csv')};
+ T.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(confirm('이 제출을 삭제할까?')){subs=subs.filter(x=>x.id!=b.dataset.d);save();rResult()}})}
+rSetup();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

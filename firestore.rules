@@ -54,7 +54,7 @@ service cloud.firestore {
       match /subs/{sid} {
         allow read: if signedIn() && (sid == me() || isExamTeacher());
         allow list: if isExamTeacher();
-        allow create: if signedIn() && ((sid == me() && request.resource.data.email == me() && exam().published == true && eligible() && !exists(/databases/$(database)/documents/exams/$(eid)/paper/$(me())) && !exists(/databases/$(database)/documents/exams/$(eid)/paper/$(userDoc().get('hak', '_none')))) || isExamTeacher());
+        allow create: if signedIn() && ((sid == me() && request.resource.data.email == me() && exam().published == true && exam().get('online', true) == true && eligible() && !exists(/databases/$(database)/documents/exams/$(eid)/paper/$(me())) && !exists(/databases/$(database)/documents/exams/$(eid)/paper/$(userDoc().get('hak', '_none')))) || isExamTeacher());
         allow update, delete: if isExamTeacher();
       }
     }

@@ -21,6 +21,7 @@ h1{margin:0;font-size:28px}h2{margin:0;font-size:20px}h3{margin:0 0 8px;font-siz
 .mut{color:#4A5365;font-size:14px}.sm{font-size:13px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#4A5365;flex:1 1 160px}
 input,select,textarea{padding:9px 11px;border:1px solid #B8BFCC;border-radius:8px;background:#fff;color:#1B2230;min-width:0}
+label.f{min-width:0}label.f input,label.f select{width:100%;box-sizing:border-box}
 input:focus,select:focus,textarea:focus{outline:2px solid #2748A5;outline-offset:0}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #E6E9EF;padding:8px 10px;text-align:left}th{background:#F6F7FA;color:#4A5365;font-weight:500}
 .seg{display:flex;padding:4px;background:#E6E9EF;border-radius:10px;gap:4px}.seg button{min-height:40px;padding:0 16px;border:0;border-radius:8px;background:transparent;color:#4A5365;cursor:pointer;font-size:14px}.seg button.on{background:#fff;color:#1F3A85;font-weight:700}
@@ -48,11 +49,12 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px
 @media print{@page{size:A4 landscape;margin:0}body{background:#fff}header.top,main,.noprint{display:none!important}#pa{display:block!important}#pa .pg{width:297mm;height:210mm;overflow:hidden;page-break-after:always;position:relative}#pa .sheet{transform:scale(.9512);transform-origin:0 0;margin:0;box-shadow:none;position:absolute;left:0;top:0}}
 </style></head><body>
 <div id="app"></div><div id="pa" class="hide"></div>
+<script src="scan.js"></script>
 <script>
 /* ---- sheet renderer (디자인 시안과 동일 레이아웃) ---- */
 const SB=(on,cls='')=>`<i class="b ${cls} ${on?'on':''}">`;
-function bars(){let x=[];for(let i=0;i<10;i++)x.push(22+27*i);for(let i=0;i<5;i++)x.push(343+23*i);for(let i=0;i<5;i++)x.push(497+23*i);x.push(1158);return x.map(v=>`<span class="bar" style="left:${v}px"></span>`).join('')+'<span style="position:absolute;left:22px;bottom:34px;width:8px;height:16px;background:#1B1430"></span>'}
-const code=s=>s.split('').map(c=>`<span style="width:9px;height:9px;border:1px solid #1B1430;background:${c=='1'?'#1B1430':'#fff'}"></span>`).join('');
+function bars(){let x=[];for(let i=0;i<10;i++)x.push(22+27*i);for(let i=0;i<5;i++)x.push(343+23*i);for(let i=0;i<5;i++)x.push(497+23*i);x.push(1158);return x.map(v=>`<span class="bar" style="left:${v}px"></span>`).join('')+'<span class="bl" style="position:absolute;left:22px;bottom:34px;width:8px;height:16px;background:#1B1430"></span>'}
+const code=s=>s.split('').map(c=>`<span class="cs" style="width:9px;height:9px;border:1px solid #1B1430;background:${c=='1'?'#1B1430':'#fff'}"></span>`).join('');
 function codeBox(n){return `<div style="position:absolute;right:28px;bottom:14px;display:flex;align-items:center;gap:6px;font-size:9px">시트 코드 · ${n}쪽<span style="display:flex;gap:3px">${code(n==1?'10110010':'10110011')}</span></div>`}
 function front(a,ia){const e=ex,i=a.info;const fld=(k,w,lab)=>ia?`<input data-f="${k}" value="${esc(i[k]||'')}" style="width:${w}px" aria-label="${lab}">`:`<span style="display:inline-block;width:${w}px"></span>`;
  let h=`<div class="sheet ${ia?'ia':''}" data-p="1">${bars()}
@@ -184,7 +186,7 @@ function pSetup(){if(!ex){const e=newExam();db.exams.push(e);useExam(e.id);save(
  document.querySelectorAll('[data-cr]').forEach(i=>i.oninput=()=>{e.crit[i.dataset.cr]=i.value;flash()});
  $('#kpaste').onclick=()=>{const v=prompt('선택형 정답을 순서대로 붙여넣어 주세요. (예: 3 1 4 2 5 … 또는 31425…)');if(v==null)return;K.c=v.replace(/[^1-5]/g,'').split('').slice(0,e.nC).map(Number);save();pSetup()};
  $('#xsel').onchange=ev=>{useExam(ev.target.value);save();pSetup()};$('#xnew').onclick=()=>{const n=newExam();db.exams.push(n);useExam(n.id);save();pSetup()};
- $('#xdel').onclick=()=>{if(!confirm('이 시험과 제출 내용을 이 기기에서 지울까요? (보관 파일로 저장해 두지 않았다면 되돌릴 수 없습니다)'))return;db.exams=db.exams.filter(x=>x.id!=e.id);useExam(db.exams[0]&&db.exams[0].id);save();pSetup()};
+ $('#xdel').onclick=()=>{if(!confirm('이 시험과 제출 내용을 이 기기에서 지울까요? (보관 파일로 저장해 두지 않았다면 되돌릴 수 없습니다)'))return;delImgs(e);db.exams=db.exams.filter(x=>x.id!=e.id);useExam(db.exams[0]&&db.exams[0].id);save();pSetup()};
  $('#xpub').onclick=()=>{e.published=!e.published;save();pSetup()};
  let rsel=new Set();const rl=()=>{$('#r_cnt').textContent=`현재 ${e.roster.length}명`;const q=($('#r_q').value||'').trim().toLowerCase();const vis=e.roster.filter(x=>!q||x.id.toLowerCase().includes(q)||(x.name||'').toLowerCase().includes(q));
   $('#r_list').innerHTML=vis.length?`<table>${vis.map(x=>`<tr><td style="width:36px"><input type="checkbox" data-rk="${esc(x.id)}" ${rsel.has(x.id)?'checked':''}></td><td>${esc(x.id)}${x.id.includes('@')?'':' <span class="mut sm">(학번)</span>'}</td><td class="mut">${esc(x.name||'')}</td><td style="text-align:right;width:70px"><button class="btn s sm" data-rd="${esc(x.id)}">삭제</button></td></tr>`).join('')}</table>`:`<div class="mut" style="padding:12px">${e.roster.length?'검색 결과가 없습니다.':'아직 응시 대상이 없습니다.'}</div>`;
@@ -246,13 +248,14 @@ function pGrade(){if(!ex)return go('home');const opts=[...nm(ex.nS).map(i=>['s'+
  if(!list.length){mount(h+'<div class="card mut">아직 채점할 답안이 없어요. 학생이 제출하거나 종이 답안을 스캔하면 여기에 나와요. (제출 파일은 결과·보관에서 불러와요)</div>','grade');$('#gsel').onchange=ev=>{gq=ev.target.value;gpos=0;pGrade()};return}
  const crit=(ex.crit[gq]||'').split('\n').filter(x=>x.trim());
  h+=`<div class="grid"><section class="card" style="flex:2 1 520px"><div class="row sp"><b>응답 ${anon(s.id)}</b><span class="tag ${s.src=='scan'?'o':''}">${s.src=='scan'?'종이 스캔':'온라인 제출'}</span></div><div class="mut">${opts.find(o=>o[0]==gq)[1]} · ${gpos+1} / ${list.length}번째</div>
- <div id="g_ans" style="white-space:pre-wrap;border:1px solid #D9DDE5;border-radius:10px;padding:16px;min-height:180px;font-size:17px;line-height:1.7;background:#FBFBFD"></div>
+ <div id="g_img"></div><div id="g_ans" style="white-space:pre-wrap;border:1px solid #D9DDE5;border-radius:10px;padding:16px;min-height:180px;font-size:17px;line-height:1.7;background:#FBFBFD"></div>
  <div><div class="mut sm" style="margin-bottom:6px">이 문항 채점 순서 (섞음) — 파랑은 채점 완료, 테두리는 지금 보는 답. 이름·학번·반은 보이지 않아요.</div><div class="dots">${list.map((id,k)=>`<span data-k="${k}" style="cursor:pointer" class="${(subs.find(x=>x.id==id).g||{})[gq]!=null?'d':''} ${k==gpos?'c':''}">${k+1}</span>`).join('')}</div></div></section>
  <section class="card" style="flex:1 1 320px"><h3>${opts.find(o=>o[0]==gq)[1]} 채점 기준 · ${max===''||max==null?'배점 미입력':max+'점'}</h3>${crit.length?`<ul style="margin:0;padding-left:18px;line-height:1.7">${crit.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'<div class="mut sm">시험 만들기에서 채점 기준을 적어두면 여기에 보여요.</div>'}
  <label class="f">점수 ${max!==''&&max!=null?`(0 – ${max}, 소수점 가능)`:'(소수점 가능)'}<span class="row" style="flex-wrap:nowrap"><button class="btn s sm" id="gm">−</button><input id="g_sc" type="number" step="0.25" min="0" ${max!==''&&max!=null?`max="${max}"`:''} style="width:100px;text-align:center;font-size:20px"><button class="btn s sm" id="gp">+</button></span></label>
  <div class="row"><button class="btn s" id="g_prev">← 이전</button><button class="btn" id="g_ok">저장하고 다음 →</button><button class="btn s" id="g_skip">건너뛰기</button></div><div class="mut sm">Enter 저장 후 다음 · ↑ ↓ 0.25 조절</div>
  <hr style="border:0;border-top:1px solid #E6E9EF;width:100%"><div><b>인적사항 숨김 중</b><div class="mut sm" style="margin:4px 0 8px">이 문항 채점이 모두 끝난 뒤, 이의 신청 확인처럼 꼭 필요할 때만 열 수 있고 열람 기록이 남아요.</div><button class="btn s sm" id="g_rev" ${all?'':'disabled'}>인적사항 열기 (채점 완료 후)</button><div id="g_who" class="mut" style="margin-top:6px"></div></div></section></div>`;
- mount(h,'grade');$('#g_ans').textContent=(t=='s'?s.s[i]:s.e[i])||'(무응답)';const sc=$('#g_sc');sc.value=(s.g||{})[gq]??'';
+ mount(h,'grade');const _txt=(t=='s'?s.s[i]:s.e[i])||'';$('#g_ans').textContent=_txt||(s.im?'':'(무응답)');if(!_txt&&s.im)$('#g_ans').style.minHeight='0';
+ if(s.im)SC.get(s.id+':'+gq).then(b=>{if(b&&$('#g_img')){$('#g_img').innerHTML=`<img style="max-width:100%;border:1px solid #E6E9EF;border-radius:8px;margin-bottom:8px" src="${URL.createObjectURL(b)}">`}});const sc=$('#g_sc');sc.value=(s.g||{})[gq]??'';
  const go2=d=>{gpos=(gpos+d+list.length)%list.length;pGrade()},clamp=v=>Math.max(0,max!==''&&max!=null?Math.min(max,v):v);
  $('#gsel').onchange=ev=>{gq=ev.target.value;gpos=0;pGrade()};document.querySelectorAll('[data-k]').forEach(d=>d.onclick=()=>{gpos=+d.dataset.k;pGrade()});
  $('#gm').onclick=()=>sc.value=clamp((+sc.value||0)-.25);$('#gp').onclick=()=>sc.value=clamp((+sc.value||0)+.25);
@@ -261,6 +264,7 @@ function pGrade(){if(!ex)return go('home');const opts=[...nm(ex.nS).map(i=>['s'+
  sc.onkeydown=ev=>{if(ev.key=='Enter')ok();if(ev.key=='ArrowUp'){ev.preventDefault();$('#gp').click()}if(ev.key=='ArrowDown'){ev.preventDefault();$('#gm').click()}};sc.focus();
  $('#g_rev').onclick=()=>{if(!all)return;ex.log.push({t:Date.now(),by:user.email||'local',q:gq,sub:s.id});save();const i2=s.info||{};$('#g_who').textContent=`${hak(i2)||'학번 없음'} ${i2.name||''} (열람 기록 ${ex.log.length}건)`}}
 /* ---------- 결과·보관 ---------- */
+const delImgs=async(e)=>{try{for(const x of e.subs||[])await SC.delPrefix(x.id+':')}catch(_){}};
 function pArchive(){if(!ex)return go('home');const rs=subs.map(score),n=rs.length,avg=n?r1(rs.reduce((a,x)=>a+x.t,0)/n):0,mx=n?Math.max(...rs.map(x=>x.t)):0,mn=n?Math.min(...rs.map(x=>x.t)):0;
  const used=new Blob([LS['omr.db']||'']).size;let h=`<div class="row sp"><h1>결과 · 파일 보관</h1><select id="xs">${db.exams.map(x=>`<option value="${x.id}" ${x.id==ex.id?'selected':''}>${esc(exTitle(x))}</option>`).join('')}</select></div><div class="mut" style="margin-top:-16px">${esc(exTitle(ex))}</div>
  <div class="grid">${[['응시',n+'명'],['평균',avg+'점'],['최고',mx+'점'],['최저',mn+'점']].map(([l,v])=>`<div class="card"><span class="mut">${l}</span><b style="font-size:26px">${v}</b></div>`).join('')}</div>
@@ -272,40 +276,69 @@ function pArchive(){if(!ex)return go('home');const rs=subs.map(score),n=rs.lengt
  <section class="card"><h3>파일 불러오기</h3><div class="row"><button class="btn s" id="ld">.omr 파일 선택</button><span class="mut sm">보관한 시험을 다시 불러와요. 같은 시험이 있으면 덮어쓰기 전에 물어봐요.</span></div></section>
  <section class="card"><h3>저장 공간 (이 기기)</h3><div class="row sp"><span>사용 중 ${(used/1048576).toFixed(2)} MB</span><span class="mut">브라우저 한도 약 5 MB</span></div><div class="pbar"><div style="width:${Math.min(100,used/5242880*100)}%"></div></div></section>`;
  mount(h,'archive');let verified=false;const pack=()=>JSON.stringify({kind:'omr',v:2,exam:ex});
- $('#xs').onchange=ev=>{useExam(ev.target.value);save();pArchive()};document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(confirm('이 제출을 삭제할까요?')){ex.subs=ex.subs.filter(x=>x.id!=b.dataset.d);useExam(ex.id);save();pArchive()}});
+ $('#xs').onchange=ev=>{useExam(ev.target.value);save();pArchive()};document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(confirm('이 제출을 삭제할까요?')){SC.delPrefix(b.dataset.d+':');ex.subs=ex.subs.filter(x=>x.id!=b.dataset.d);useExam(ex.id);save();pArchive()}});
  $('#csv').onclick=()=>{const L=['학번,이름,선택형,단답형,서술형,합계'];subs.forEach(s=>{const r=score(s),i=s.info||{};L.push([hak(i),i.name||'',r.c,r.sh,r.es,r.t].join(','))});dl(exTitle(ex)+'_성적.csv','﻿'+L.join('\n'),'text/csv')};
  $('#imp').onclick=()=>pick('.omrsub,.json',t=>{try{const o=JSON.parse(t);if(o.kind!='omrsub')throw 0;if(!subs.find(x=>x.id==o.id)){ex.subs.push({id:o.id||Date.now().toString(36),src:'online',email:o.email||'',info:o.info||{},c:o.c||[],s:o.s||[],e:o.e||[],t:o.t||Date.now()});useExam(ex.id)}save();pArchive()}catch(_){alert('제출 파일이 아닙니다.')}},1);
- $('#s1').onclick=()=>{dl(exTitle(ex)+'.omr',pack());$('#s1m').textContent='저장했습니다. 아래 2번으로 확인해 주세요.'};
+ $('#s1').onclick=async()=>{const imgs={};try{for(const x of ex.subs)for(const k of await SC.keysOf(x.id+':'))imgs[k]=await blobToURL(await SC.get(k))}catch(_){}dl(exTitle(ex)+'.omr',JSON.stringify({kind:'omr',v:3,exam:ex,imgs}));$('#s1m').textContent=`저장했습니다. (스캔 사진 ${Object.keys(imgs).length}장 포함) 아래 2번으로 확인해 주세요.`};
  $('#s2').onclick=()=>pick('.omr',t=>{try{const j=JSON.parse(t);const a=j.exam,ok=j.kind=='omr'&&a.subs.length==subs.length&&JSON.stringify(a.subs)==JSON.stringify(ex.subs)&&JSON.stringify(a.key)==JSON.stringify(ex.key);verified=ok;$('#s2m').textContent=ok?`✔ 확인 완료 · 응시 ${a.subs.length}명 · 문항 ${ex.nC+ex.nS+ex.nE}개가 모두 일치해요.`:'✖ 파일 내용이 현재 데이터와 다릅니다. 다시 저장해 주세요.';chk()}catch(_){$('#s2m').textContent='✖ 읽을 수 없는 파일입니다.'}});
  const chk=()=>$('#s3').disabled=!(verified&&$('#s3i').value==exTitle(ex));$('#s3i').oninput=chk;
- $('#s3').onclick=()=>{db.exams=db.exams.filter(x=>x.id!=ex.id);useExam(db.exams[0]&&db.exams[0].id);save();go('home')};
- $('#ld').onclick=()=>pick('.omr',t=>{try{const j=JSON.parse(t);if(j.kind!='omr')throw 0;const a=j.exam,old=db.exams.findIndex(x=>x.id==a.id);if(old>=0){if(!confirm('같은 시험이 이미 있습니다. 덮어쓸까요?'))return;db.exams[old]=a}else db.exams.push(a);useExam(a.id);save();pArchive()}catch(_){alert('보관 파일이 아닙니다.')}})}
+ $('#s3').onclick=async()=>{await delImgs(ex);db.exams=db.exams.filter(x=>x.id!=ex.id);useExam(db.exams[0]&&db.exams[0].id);save();go('home')};
+ $('#ld').onclick=()=>pick('.omr',async t=>{try{const j=JSON.parse(t);if(j.kind!='omr')throw 0;const a=j.exam,old=db.exams.findIndex(x=>x.id==a.id);if(old>=0){if(!confirm('같은 시험이 이미 있습니다. 덮어쓸까요?'))return;db.exams[old]=a}else db.exams.push(a);useExam(a.id);if(j.imgs)for(const k in j.imgs)await SC.put(k,await urlToBlob(j.imgs[k]));save();pArchive()}catch(_){alert('보관 파일이 아닙니다.')}})}
 /* ---------- 종이 답안 스캔 (교사) ---------- */
-let scans=[],spos=0;
-function pScan(){if(!ex)return go('home');const find=i=>{const h=hak(i);if(!h)return null;return ex.roster.find(r=>r.id==h)};
- const cur=scans[spos];
+let scans=[],spos=0,sbusy=null,sview='f',stpl=null,wcache={k:null,f:null,b:null};
+const sFind=i=>{const h=hak(i);return h?ex.roster.find(r=>r.id==h):null};
+function sMake(pg){const res=pg.res||{},st={fr:pg,bk:null,info:{},c:[],s:[],flags:[],saved:false};if(res.ok){Object.assign(st.info,res.info);if(res.ab!=null)st.info.ab=res.ab;st.c=res.c.slice();st.flags=res.flags.slice()}const m=sFind(st.info);if(m&&m.name)st.info.name=m.name;return st}
+function sPlace(pg){const r=pg.res||{};if(r.ok&&r.page==2){const last=scans[scans.length-1];if(last&&last.fr&&!last.bk){last.bk=pg;return}scans.push({fr:null,bk:pg,info:{},c:[],s:[],flags:[],saved:false});return}scans.push(sMake(pg))}
+async function scanAdd(files){stpl=SC.tpl();let pages=[];sbusy={n:0,t:0};pScan();
+ for(const f of files){try{pages.push(...await SC.pages(f))}catch(e){alert(`${f.name} 파일을 읽지 못했습니다. PDF는 처음 한 번은 인터넷에 연결되어 있어야 읽을 수 있습니다. 이미지 파일(JPG·PNG)은 오프라인에서도 됩니다.`)}}
+ sbusy={n:0,t:pages.length};pScan();
+ for(const pg of pages){try{pg.res=await SC.process(pg.blob,stpl)}catch(e){pg.res={ok:false}}sbusy.n++;sPlace(pg);if(sbusy.n%3==0||sbusy.n==pages.length)pScan()}
+ sbusy=null;pScan()}
+async function sWarp(st,side){const pg=side=='f'?st.fr:st.bk;if(!pg)return null;const k=scans.indexOf(st)+side;if(wcache.k!=scans.indexOf(st)){wcache={k:scans.indexOf(st),f:null,b:null}}if(wcache[side])return wcache[side];
+ const cv=await SC.canvasOf(pg.blob);const w=pg.res&&pg.res.ok?SC.warp(cv,pg.res.M):cv;wcache[side]=w;return w}
+function sOverlay(st,wc){if(!(st.fr&&st.fr.res&&st.fr.res.ok)||wc.width!=Math.round(1180*SC.S))return;const x=wc.getContext('2d'),S=SC.S,T=stpl;x.lineWidth=2*S;
+ st.flags.forEach(f=>{x.strokeStyle=f.info?'#E08A00':'#D32F2F';if(f.q!=null){const r=T.choice[f.q];const x0=r[0].x-9,x1=r[4].x+9,y0=r[0].y-12,y1=r[0].y+12;x.strokeRect(x0*S,y0*S,(x1-x0)*S,(y1-y0)*S)}else if(f.info){const g=T.grid[f.info];if(g){const p=g[0].find(Boolean),q=g[g.length-1].find(Boolean);x.strokeRect((p.x-10)*S,(g[0].find(Boolean).y-18)*S,(q.x-p.x+20)*S,10*29*S)}}});
+ x.strokeStyle='rgba(30,140,70,.9)';x.lineWidth=1.5*S;st.c.forEach((v,q)=>{if(v&&v!='x'&&T.choice[q]){const p=T.choice[q][v-1];x.beginPath();x.ellipse(p.x*S,p.y*S,7*S,11*S,0,0,6.3);x.stroke()}})}
+function pScan(){if(!ex)return go('home');if(!stpl)stpl=SC.tpl();const cur=scans[spos],nFl=scans.filter(x=>!x.saved&&(x.flags.length||!x.fr||!(x.fr.res&&x.fr.res.ok))).length;
  let h=`<div class="row sp"><h1 style="font-size:24px">종이 답안 스캔 · ${esc(exTitle(ex))}</h1><a class="btn s sm" href="#/home">← 홈</a></div>
- <section class="card"><h3>펴스캔으로 만든 이미지를 올리세요</h3><div class="mut">한 장이 학생 한 명(앞면)이에요. 아래에서 이미지를 보면서 학번·답을 확인하고 저장해요. 이미지는 이 기기에서만 처리돼요. <b>자동 판독은 다음 단계</b>에서 붙이고, 지금은 이미지를 보며 직접 입력하는 검토 화면이에요.</div><div class="row"><button class="btn" id="up">이미지 올리기</button><button class="btn s" id="pys" onclick="window.open('https://hoon105233.github.io/pyeoscan/','_blank')">펴스캔 열기</button><span class="mut">올린 답안 ${scans.length}장 · 저장 ${scans.filter(x=>x.saved).length}장</span></div></section>`;
- if(cur){const i=cur.info,m=find(i);h+=`<div class="grid"><section class="card" style="flex:1 1 520px"><div class="row sp"><b>${spos+1}번째 장</b><span class="mut">${esc(cur.name)}</span></div><div style="overflow:auto;max-height:80vh;border:1px solid #D9DDE5;border-radius:10px"><img src="${cur.url}" style="width:100%;display:block"></div></section>
- <section class="card" style="flex:1 1 400px"><h3>인적사항 대조</h3><div class="row"><label class="f" style="flex-basis:70px">학년<input data-i="gr" value="${esc(i.gr||'')}"></label><label class="f" style="flex-basis:70px">반<input data-i="cl" value="${esc(i.cl||'')}"></label><label class="f" style="flex-basis:70px">번호<input data-i="no" value="${esc(i.no||'')}"></label><label class="f" style="flex-basis:120px">이름<input data-i="name" value="${esc(i.name||(m&&m.name)||'')}"></label></div>
- <div class="mut ${hak(i)?'':'hide'}">읽은 값: ${esc(hak(i))} — ${m?'<b style="color:#1B6B3A">응시 대상 명단과 일치</b>'+(m.id.includes('@')?'':' · 로그인 계정 없음(종이만)'):'<b style="color:#8A4B00">명단에 없는 학번이에요.</b> 종이로만 응시한 학생일 수 있어요.'}</div><div class="mut sm">이름은 교사만 볼 수 있고, 서술형 채점 화면에는 나오지 않아요.</div>
- <h3 style="margin-top:6px">선택형 ${ex.nC}문항 <span class="mut sm">(눌러서 입력 · 같은 번호를 다시 누르면 미응답)</span></h3><div class="row"><button class="btn s sm" id="cpaste">한 줄로 입력</button><button class="btn s sm" id="cwrong">전체 미응답으로</button></div>
- <div class="keys" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${nm(ex.nC).map(q=>`<div class="k"><b>${q+1}</b><span class="ch">${[1,2,3,4,5].map(v=>`<button data-q="${q}" data-v="${v}" class="${cur.c[q]==v?'on':''}">${v}</button>`).join('')}<button data-q="${q}" data-v="x" class="${cur.c[q]=='x'?'on':''}" title="오답 처리">✕</button></span></div>`).join('')}</div>
- <h3>단답형</h3>${nm(ex.nS).map(q=>`<div class="row"><b style="width:56px">${q+1}번</b><input data-sa="${q}" value="${esc(cur.s[q]||'')}" style="flex:1" placeholder="이미지를 보고 입력"></div>`).join('')}
- <div class="row"><button class="btn s" id="sskip">건너뛰기</button><button class="btn" id="ssave">저장하고 다음 장</button></div></section></div>
- <section class="card"><div class="dots">${scans.map((x,k)=>`<span data-sk="${k}" style="cursor:pointer" class="${x.saved?'d':''} ${k==spos?'c':''}">${k+1}</span>`).join('')}</div></section>`}
+ <section class="card"><h3>펴스캔으로 만든 PDF·이미지를 올리세요</h3><div class="mut">한 장이 학생 한 명이에요. 앞면과 뒷면은 시트 코드로 알아보고 순서대로 묶어요. 학번·선택형 답은 자동으로 읽고, 헷갈리는 곳만 표시해 드려요. 이미지는 이 기기에서만 처리됩니다.</div>
+ <div class="row"><button class="btn" id="up">PDF·이미지 올리기</button><button class="btn s" id="pys">펴스캔 열기</button><span class="mut">학생 ${scans.length}명 · 확인 필요 ${nFl}명 · 저장 ${scans.filter(x=>x.saved).length}명</span></div>
+ ${sbusy?`<div><div class="row sp"><span>판독 중입니다… ${sbusy.n} / ${sbusy.t||'?'}</span></div><div class="pbar"><div style="width:${sbusy.t?sbusy.n/sbusy.t*100:5}%"></div></div></div>`:''}</section>`;
+ if(cur){const i=cur.info,m=sFind(i),okF=cur.fr&&cur.fr.res&&cur.fr.res.ok;
+  const flagQ=cur.flags.filter(f=>f.q!=null),flagI=cur.flags.filter(f=>f.info);
+  h+=`<div class="grid"><section class="card" style="flex:1 1 520px"><div class="row sp"><div class="seg"><button data-sv="f" class="${sview=='f'?'on':''}">앞면</button><button data-sv="b" class="${sview=='b'?'on':''}" ${cur.bk?'':'disabled'}>뒷면${cur.bk?'':' (없음)'}</button></div><span class="mut">${spos+1}번째 학생 · ${esc((cur.fr||cur.bk).name)}</span></div>
+  <div class="mut sm">${okF?'<b style="color:#D32F2F">빨간 테두리</b>는 칠한 칸이 겹쳤거나 흐린 곳, <b style="color:#E08A00">주황 테두리</b>는 인적사항 확인이 필요한 곳이에요. 초록 동그라미는 읽은 답입니다.':'<b style="color:#8A4B00">기준 표시를 찾지 못해 자동 판독을 하지 못했어요.</b> 이미지를 보면서 직접 입력해 주세요. (스캔이 많이 기울었거나 잘렸는지 확인해 보세요.)'}</div>
+  <div style="overflow:auto;max-height:82vh;border:1px solid #D9DDE5;border-radius:10px;background:#fff"><canvas id="sv" style="width:100%;display:block"></canvas></div></section>
+  <section class="card" style="flex:1 1 420px"><h3>인적사항 대조</h3><div class="row"><label class="f" style="flex-basis:70px">학년<input data-i="gr" value="${esc(i.gr||'')}"></label><label class="f" style="flex-basis:70px">반<input data-i="cl" value="${esc(i.cl||'')}"></label><label class="f" style="flex-basis:70px">번호<input data-i="no" value="${esc(i.no||'')}"></label><label class="f" style="flex-basis:120px">이름<input data-i="name" value="${esc(i.name||'')}"></label></div>
+  <div class="${hak(i)?'':'hide'}">읽은 값: <b>${esc(hak(i))}</b> (과목코드 ${esc(i.sc||'-')}) — ${m?'<b style="color:#1B6B3A">응시 대상 명단과 일치</b>'+(m.id.includes('@')?'':' · 로그인 계정 없음(종이만)'):'<b style="color:#8A4B00">로그인 계정에는 없는 학번입니다.</b> 종이로만 응시한 학생일 수 있어요.'}</div>
+  ${flagI.length?`<div style="color:#8A4B00">${flagI.map(f=>esc(f.why)).join(' · ')}</div>`:''}<div class="mut sm">이름은 교사만 볼 수 있고, 서술형 채점 화면에는 나오지 않습니다.</div>
+  ${flagQ.length?`<h3 style="margin-top:6px">확인이 필요한 문항 (${flagQ.length})</h3>${flagQ.map(f=>`<div class="card" style="padding:12px;gap:8px;background:#FFF8F7;border-color:#F0C4BF"><div><b>${f.q+1}번</b> <span class="mut">${esc(f.why)}</span></div><div class="row">${f.cands.map(v=>`<button class="btn sm ${cur.c[f.q]===v?'':'s'}" data-fx="${f.q}" data-v="${v}">${v}번으로</button>`).join('')}<button class="btn sm ${cur.c[f.q]==='x'?'d':'s'}" data-fx="${f.q}" data-v="x">오답 처리</button><button class="btn sm ${cur.c[f.q]===undefined?'':'s'}" data-fx="${f.q}" data-v="0">미응답</button></div></div>`).join('')}`:''}
+  <h3 style="margin-top:6px">전체 ${ex.nC}문항 <span class="mut sm">(눌러서 고치기 · 같은 번호를 다시 누르면 미응답)</span></h3><div class="row"><button class="btn s sm" id="cpaste">한 줄로 입력</button><button class="btn s sm" id="cwrong">전체 미응답으로</button></div>
+  <div class="keys" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${nm(ex.nC).map(q=>`<div class="k"><b>${q+1}</b><span class="ch">${[1,2,3,4,5].map(v=>`<button data-q="${q}" data-v="${v}" class="${cur.c[q]==v?'on':''}">${v}</button>`).join('')}<button data-q="${q}" data-v="x" class="${cur.c[q]=='x'?'on':''}" title="오답 처리">✕</button></span></div>`).join('')}</div>
+  <h3>단답형</h3>${nm(ex.nS).map(q=>`<div class="row" style="align-items:center"><b style="width:56px">${q+1}번</b><img data-simg="s${q}" style="max-width:260px;max-height:70px;border:1px solid #E6E9EF;border-radius:6px;display:none"><input data-sa="${q}" value="${esc(cur.s[q]||'')}" style="flex:1;min-width:120px" placeholder="옮겨 적기(선택)"></div>`).join('')}
+  <div class="mut sm">단답형·서술형은 사진으로 저장되고, 서답형 채점 화면에서 사진을 보며 점수를 줄 수 있어요. 글자로 옮겨 적으면 정답과 자동 비교도 해요.</div>
+  <div class="row"><button class="btn s" id="sskip">다음 학생 →</button><button class="btn" id="ssave">${cur.saved?'다시 저장':'저장하고 다음'}</button></div></section></div>
+  <section class="card"><div class="dots">${scans.map((x,k)=>`<span data-sk="${k}" style="cursor:pointer" class="${x.saved?'d':''} ${k==spos?'c':''}" title="${x.flags.length?'확인 필요':''}">${k+1}${x.flags.length&&!x.saved?'!':''}</span>`).join('')}</div></section>`}
  mount(h,'home');
- $('#up').onclick=()=>pick('image/*',(f,n)=>{scans.push({name:n,url:URL.createObjectURL(f),info:{},c:[],s:[],e:[]});if(scans.length==1)spos=0;pScan()},1,false);
+ $('#up').onclick=()=>{const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,image/*';inp.multiple=true;inp.onchange=()=>scanAdd([...inp.files]);inp.click()};
+ $('#pys').onclick=()=>window.open('https://hoon105233.github.io/pyeoscan/','_blank');
  if(!cur)return;const sync=()=>{document.querySelectorAll('[data-i]').forEach(x=>cur.info[x.dataset.i]=x.value);document.querySelectorAll('[data-sa]').forEach(x=>cur.s[+x.dataset.sa]=x.value)};
+ document.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{sview=b.dataset.sv;pScan()});
  document.querySelectorAll('[data-i]').forEach(x=>x.onchange=()=>{sync();pScan()});
  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{sync();const q=+b.dataset.q,v=b.dataset.v=='x'?'x':+b.dataset.v;cur.c[q]=cur.c[q]===v?undefined:v;pScan()});
+ document.querySelectorAll('[data-fx]').forEach(b=>b.onclick=()=>{sync();const q=+b.dataset.fx,v=b.dataset.v=='x'?'x':+b.dataset.v;cur.c[q]=v===0?undefined:v;pScan()});
  $('#cpaste').onclick=()=>{const v=prompt('선택형 답을 순서대로 입력해 주세요. (1~5, 미응답은 0, 오답 처리는 x)');if(v==null)return;sync();cur.c=v.replace(/[^0-5x]/gi,'').split('').slice(0,ex.nC).map(c=>c=='0'?undefined:c.toLowerCase()=='x'?'x':+c);pScan()};
  $('#cwrong').onclick=()=>{sync();cur.c=[];pScan()};
- document.querySelectorAll('[data-sk]').forEach(d=>d.onclick=()=>{sync();spos=+d.dataset.sk;pScan()});
- $('#sskip').onclick=()=>{sync();spos=(spos+1)%scans.length;pScan()};
- $('#ssave').onclick=()=>{sync();if(!hak(cur.info)&&!cur.info.name)return alert('학년·반·번호를 입력해 주세요.');const m=find(cur.info);if(m&&m.name&&!cur.info.name)cur.info.name=m.name;
-  const sub={id:cur.sid||Date.now().toString(36)+Math.random().toString(36).slice(2,5),src:'scan',email:m&&m.id.includes('@')?m.id:'',info:{...cur.info},c:cur.c.slice(),s:cur.s.slice(),e:[],t:Date.now()};
-  const k=ex.subs.findIndex(x=>x.id==sub.id);if(k>=0)ex.subs[k]=Object.assign(ex.subs[k],sub);else ex.subs.push(sub);cur.sid=sub.id;cur.saved=true;useExam(ex.id);save();if(spos<scans.length-1)spos++;pScan()}}
+ document.querySelectorAll('[data-sk]').forEach(d=>d.onclick=()=>{sync();spos=+d.dataset.sk;sview='f';pScan()});
+ $('#sskip').onclick=()=>{sync();spos=(spos+1)%scans.length;sview='f';pScan()};
+ $('#ssave').onclick=async()=>{sync();if(!hak(cur.info)&&!cur.info.name)return alert('학년·반·번호를 입력해 주세요.');const m=sFind(cur.info);if(m&&m.name&&!cur.info.name)cur.info.name=m.name;
+  const sid=cur.sid||Date.now().toString(36)+Math.random().toString(36).slice(2,5);let im=0;
+  try{const wf=await sWarp(cur,'f'),wb=await sWarp(cur,'b');if(cur.fr&&cur.fr.res.ok&&wf){for(let q=0;q<ex.nS;q++)if(stpl.sbox[q]){await SC.put(sid+':s'+q,await SC.crop(wf,stpl.sbox[q]));im=1}}if(cur.bk&&cur.bk.res.ok&&wb){for(let q=0;q<ex.nE;q++)if(stpl.ebox[q]){await SC.put(sid+':e'+q,await SC.crop(wb,stpl.ebox[q]));im=1}}}catch(e){}
+  const sub={id:sid,src:'scan',email:m&&m.id.includes('@')?m.id:'',info:{...cur.info},c:cur.c.slice(),s:cur.s.slice(),e:[],im,t:Date.now()};
+  const k=ex.subs.findIndex(x=>x.id==sid);if(k>=0)ex.subs[k]=Object.assign(ex.subs[k],sub);else ex.subs.push(sub);cur.sid=sid;cur.saved=true;useExam(ex.id);save();if(spos<scans.length-1){spos++;sview='f'}pScan()};
+ /* 이미지 그리기 */
+ (async()=>{const cv=$('#sv');if(!cv)return;const side=(sview=='b'&&cur.bk)?'b':'f';const wc=await sWarp(cur,side);if(!wc){return}cv.width=wc.width;cv.height=wc.height;const x=cv.getContext('2d');x.drawImage(wc,0,0);if(side=='f')sOverlay(cur,cv);
+  if(cur.fr&&cur.fr.res&&cur.fr.res.ok&&wcache.f){document.querySelectorAll('[data-simg]').forEach(async im=>{const q=+im.dataset.simg.slice(1);if(!stpl.sbox[q])return;const b=await SC.crop(wcache.f,stpl.sbox[q]);im.src=URL.createObjectURL(b);im.style.display='block'})}})()}
 /* ---------- 관리자 설정 ---------- */
 let af={q:'',role:'전체'};
 async function pAdmin(){mount('<h1>관리자 설정</h1><div class="mut">불러오는 중…</div>','admin');let users=[];try{if(fbDb){const q=await fbDb.collection('users').get();users=q.docs.map(d=>({mail:d.id,...d.data()}))}}catch(e){}

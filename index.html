@@ -71,7 +71,7 @@ function front(a,ia,prn){const e=prn?{...ex,year:'',term:'',examName:'',subject:
  <div class="ln" style="gap:6px"><span>이름 :</span>${ia?`<input data-f="name" value="${esc(i.name||'')}" style="flex:1;text-align:left" aria-label="이름">`:'<span style="flex:1"></span>'}</div></div>
  <div class="pn" style="left:37px;top:296px;width:244px;height:504px">
  <div style="display:flex;height:314px;flex:none;border-bottom:1.5px solid #6B46B8">`;
- const G=[['과목코드','sc',2,()=>1],['학년','gr',1,d=>d>=1&&d<=3],['반','cl',2,(d,c)=>c==1||d<=3],['번호','no',2,()=>1]];
+ const G=[['학년','gr',1,d=>d>=1&&d<=3],['반','cl',2,(d,c)=>c==1||d<=3],['번호','no',2,()=>1],['과목코드','sc',2,()=>1]];
  G.forEach(([t,k,n,vis],gi)=>{let cur=String(i[k]||'');if(cur.trim()&&n>1)cur=cur.padStart(n,'0');h+=`<div style="display:flex;flex-direction:column;border-right:${gi<G.length-1?'1px solid #6B46B8':'0'};width:${n*34}px;flex:none;box-sizing:border-box"><div style="height:34px;flex:none;background:#EAE2F8;border-bottom:1px solid #6B46B8;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700">${t}</div><div style="display:flex">`;
   for(let c=0;c<n;c++){h+='<div style="width:34px;display:flex;flex-direction:column">';for(let d=0;d<10;d++){const v=vis(d,c);h+=`<div class="${ia&&v?'hit':''}" style="width:34px;height:28px;display:flex;align-items:center;justify-content:center" ${ia&&v?`data-g="${k}" data-c="${c}" data-w="${n}" data-v="${d}"`:''}><span class="b ${cur[c]==d&&cur[c]!==' '&&cur[c]!=null?'on':''} ${v?'':'hid'}">${d}</span></div>`}h+='</div>'}
   h+='</div></div>'});

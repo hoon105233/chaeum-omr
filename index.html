@@ -51,6 +51,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px
 @media print{@page{size:A4 landscape;margin:0}body{background:#fff}header.top,.ws,main,.noprint{display:none!important}#pa{display:block!important}#pa .pg{width:297mm;height:210mm;overflow:hidden;page-break-after:always;position:relative}#pa .sheet{transform:scale(.9512);transform-origin:0 0;margin:0;box-shadow:none;position:absolute;left:0;top:0}}
 .nq{background:repeating-linear-gradient(135deg,#F3EEFA 0 8px,#fff 8px 16px)}
 .nq2{opacity:.35}.pg .nq,.pv .nq{background:none!important}.pg .nq2,.pv .nq2{opacity:1!important}@media print{.nq2{opacity:1!important}}@media print{.nq{background:none!important}}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 </style></head><body>
 <div id="app"></div><div id="pa" class="hide"></div>
 <script src="scan.js"></script>
@@ -323,7 +324,7 @@ function pGrade(){if(!ex)return go('home');autoPull();const opts=[...nm(ex.nS).m
  $('#gm').onclick=()=>sc.value=clamp((+sc.value||0)-.25);$('#gp').onclick=()=>sc.value=clamp((+sc.value||0)+.25);
  const ok=()=>{if(sc.value==='')return alert('점수를 입력해 주세요. (0점도 입력해야 합니다)');s.g=s.g||{};s.g[gq]=clamp(r1(parseFloat(sc.value)));save();if(gpos<list.length-1)go2(1);else pGrade()};
  $('#g_ok').onclick=ok;$('#g_prev').onclick=()=>go2(-1);$('#g_skip').onclick=()=>{const id=list.splice(gpos,1)[0];list.push(id);save();pGrade()};
- sc.onkeydown=ev=>{if(ev.key=='Enter')ok();if(ev.key=='ArrowUp'){ev.preventDefault();$('#gp').click()}if(ev.key=='ArrowDown'){ev.preventDefault();$('#gm').click()}};sc.focus();
+ sc.onwheel=ev=>ev.preventDefault();sc.onkeydown=ev=>{if(ev.key=='Enter')ok();if(ev.key=='ArrowUp'){ev.preventDefault();$('#gp').click()}if(ev.key=='ArrowDown'){ev.preventDefault();$('#gm').click()}};sc.focus();
  $('#g_rev').onclick=()=>{if(!all)return;ex.log.push({t:Date.now(),by:user.email||'local',q:gq,sub:s.id});save();const i2=s.info||{};$('#g_who').textContent=`${hak(i2)||'학번 없음'} ${i2.name||''} (열람 기록 ${ex.log.length}건)`}}
 /* ---------- 결과·보관 ---------- */
 const delImgs=async(e)=>{try{for(const x of e.subs||[])await SC.delPrefix(x.id+':')}catch(_){}};

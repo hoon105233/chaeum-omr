@@ -7,7 +7,8 @@ service cloud.firestore {
     match /users/{email} {
       allow read: if isAdmin() || (signedIn() && request.auth.token.email == email);
       allow create: if signedIn() && request.auth.token.email == email && request.resource.data.role == '학생';
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && request.auth.token.email == email && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hak']));
+      allow delete: if isAdmin();
     }
     // 과목·과목코드·담당 교사: 로그인한 사람은 읽기, 관리자만 쓰기
     match /config/{doc} {

@@ -186,7 +186,7 @@ async function srvPull(){
    if(e.remote){e.rosterOn=m.rosterOn;if(!m.rosterOn)e.srvOk=true;else{const h=myHak(),g=[dref(m.id).collection('roster').doc(user.email).get()];if(h)g.push(dref(m.id).collection('roster').doc(h).get());e.srvOk=(await Promise.all(g)).some(x=>x.exists)}}
    {const h2=myHak(),pq=[dref(m.id).collection('paper').doc(user.email).get()];if(h2)pq.push(dref(m.id).collection('paper').doc(h2).get());e.paper=(await Promise.all(pq)).some(x=>x.exists)}
    const k='omr.sent.'+m.id+'.'+user.email,sd=await dref(m.id).collection('subs').doc(user.email).get();
-   if(sd.exists){const v=sd.data();LS[k]=JSON.stringify({c:(v.c||[]).map(x=>x===null?undefined:x),s:(v.s||[]).map(x=>x==null?'':x),e:(v.e||[]).map(x=>x==null?'':x),info:v.info||{}})}
+   if(sd.exists){const v=sd.data();LS[k]=JSON.stringify({c:(v.c||[]).map(x=>x===null?undefined:x),s:(v.s||[]).map(x=>x==null?'':x),e:(v.e||[]).map(x=>x==null?'':x),info:v.info||{},dr:v.dr||{},_for:m.id})}
    else if(LS[k]){LS['omr.draft.'+m.id+'.'+user.email]=LS[k];LS.removeItem(k);ma=blank()}}
   db.exams=db.exams.filter(e=>!e.remote||live.has(e.id));save()}catch(err){}}
 const autoPull=(all)=>{if(!FSV()||!isT())return;const L=all?mine().filter(e=>e.published):(ex&&!ex.remote&&ex.published?[ex]:[]);L.forEach(e=>{if(Date.now()-(pulledAt[e.id]||0)<20000)return;srvSubs(e).then(n=>{if(n>0&&['home','archive','grade'].includes(page))render()})})};
@@ -295,7 +295,7 @@ function pPrint(){if(!ex)return go('setup');mount(`<div class="row sp"><h1>인�
 let ma=blank(),mpage=1,mdone=false;
 const dkey=()=>'omr.draft.'+(ex?ex.id:'')+'.'+(user.email||'local');
 function pMark(){if(!ex)return go('home');const sent=LS['omr.sent.'+ex.id+'.'+(user.email||'local')];if(!sent&&ex.online===false&&!user.local){alert('이 시험은 온라인 마킹을 허용하지 않습니다. 종이 OMR로 응시해 주세요.');return go('home')}if(!sent&&!user.local){const w=winSt(ex);if(w=='before'){alert('아직 온라인 마킹 시간이 아닙니다. ('+fmtT(ex.pStart)+'부터)');return go('home')}if(w=='after'&&!LS[dkey()]){alert('온라인 마킹 시간이 끝났습니다.');return go('home')}}if(!sent&&paperDone(ex)){alert('이미 종이 OMR을 제출해서 온라인으로 마킹할 수 없습니다.');return go('home')}if(!sent&&elig(ex)!='ok'){alert(elig(ex)=='need'?'홈에서 내 학번 5자리를 먼저 설정해 주세요.':'이 시험의 응시 대상이 아닙니다.');return go('home')}mdone=!!sent;
- if(!ma._for||ma._for!=ex.id){ma=JSON.parse(LS[dkey()]||'null')||blank();ma._for=ex.id;mpage=1;if(sent)ma=JSON.parse(sent);else if(myHak()&&!ma.info.gr){const h=myHak();ma.info.gr=h[0];ma.info.cl=h.slice(1,3);ma.info.no=h.slice(3,5)}}
+ if(!ma._for||ma._for!=ex.id){ma=JSON.parse(LS[dkey()]||'null')||blank();ma._for=ex.id;mpage=1;if(sent){ma=JSON.parse(sent);ma._for=ex.id;ma.dr=ma.dr||{};ma.c=ma.c||[];ma.s=ma.s||[];ma.e=ma.e||[];ma.info=ma.info||{}}else if(myHak()&&!ma.info.gr){const h=myHak();ma.info.gr=h[0];ma.info.cl=h.slice(1,3);ma.info.no=h.slice(3,5)}}
  const lk=()=>mdone||(!user.local&&winSt(ex)=='after');
  const cnt=()=>({c:ma.c.filter(Boolean).length,s:(ma.s||[]).filter(x=>x&&x.trim()).length});
  mount(`<div class="row sp"><div><h1 style="font-size:24px">${esc(exTitle(ex))} 온라인 마킹</h1><div class="mut">종이 OMR과 같은 모양이에요 · ${mdone?'제출 완료':(lk()?'마킹 시간이 끝나 제출만 할 수 있습니다':'임시저장은 이 기기에 자동으로 돼요')}</div></div><a class="btn s sm" href="#/home">← 홈</a></div>

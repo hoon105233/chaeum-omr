@@ -228,7 +228,10 @@ function pSetup(){if(!ex){const e=newExam();db.exams.push(e);useExam(e.id);save(
  $('#i_subj').oninput=ev=>{e.subject=ev.target.value;const s=myS.find(x=>x.n==e.subject);if(s){e.scode=s.code;$('#i_code').value=s.code}flash()};
  [['#i_nc','nC',40],['#i_ns','nS',5],['#i_ne','nE',5]].forEach(([i,k,m])=>$(i).onchange=ev=>{e[k]=Math.max(0,Math.min(m,+ev.target.value||0));save();pSetup()});
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const i=+b.dataset.c,v=+b.dataset.v;K.c[i]=K.c[i]==v?'':v;save();pSetup()});
- document.querySelectorAll('[data-p]').forEach(i=>i.onchange=()=>{K[i.dataset.p][+i.dataset.i]=i.value===''?'':parseFloat(i.value);save();pSetup()});
+ const pin=[...document.querySelectorAll('[data-p]')];
+ pin.forEach((i,n)=>{const commit=()=>{K[i.dataset.p][+i.dataset.i]=i.value===''?'':parseFloat(i.value);save()};
+  i.onchange=()=>{commit();pSetup()};
+  i.onkeydown=ev=>{if(ev.key!='Tab'&&ev.key!='Enter')return;const t=pin[n+(ev.shiftKey?-1:1)];if(!t)return;ev.preventDefault();commit();const kp=t.dataset.p,ki=t.dataset.i;pSetup();const nx=document.querySelector(`[data-p="${kp}"][data-i="${ki}"]`);if(nx){nx.focus();nx.select&&nx.select();nx.scrollIntoView({block:'nearest'})}}});
  document.querySelectorAll('[data-s]').forEach(i=>i.oninput=()=>{K.s[+i.dataset.s]=i.value;flash()});
  document.querySelectorAll('[data-cr]').forEach(i=>i.oninput=()=>{e.crit[i.dataset.cr]=i.value;flash()});
  $('#kpaste').onclick=()=>{const v=prompt('선택형 정답을 순서대로 붙여넣어 주세요. (예: 3 1 4 2 5 … 또는 31425…)');if(v==null)return;K.c=v.replace(/[^1-5]/g,'').split('').slice(0,e.nC).map(Number);save();pSetup()};

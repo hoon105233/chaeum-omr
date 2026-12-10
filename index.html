@@ -111,7 +111,7 @@ let ex=null,subs=[],ord={};
 const useExam=id=>{ex=db.exams.find(x=>x.id==id)||null;db.cur=ex?ex.id:null;if(ex){ex.subs=ex.subs||[];ex.ord=ex.ord||{};ex.log=ex.log||[];ex.crit=ex.crit||{};subs=ex.subs;ord=ex.ord}else{subs=[];ord={}}};
 const save=()=>{try{LS['omr.db']=JSON.stringify(db)}catch(e){alert('저장 공간이 부족합니다. 결과 보관 파일을 저장한 뒤 이 시험을 지워 주세요.')}};
 useExam(db.cur||(db.exams[0]&&db.exams[0].id));
-const exTitle=e=>e.title||`${e.subject||'(과목)'} ${e.examName}고사`.trim();
+const exTitle=e=>e.title||(e.subject?`${e.subject} ${e.examName?e.examName+'고사':''}`.trim():'');
 /* ---------- auth / roles ---------- */
 let user=JSON.parse(LS['omr.user']||'null');      // {email,name,local}
 let role=LS['omr.role']||'학생',fbDb=null,fbOk=false;
@@ -193,7 +193,7 @@ function render(){const p=(location.hash.replace('#/','')||'home').split('?')[0]
 let lastPage='';
 const WS=[['setup','① 시험 설정'],['print','② OMR 인쇄'],['scan','③ 종이 스캔'],['grade','④ 서답형 채점'],['archive','⑤ 결과·보관']];
 function shell(active,inner){const inWS=isT()&&WS.some(x=>x[0]==active)&&ex&&!ex.remote;const nav=[['home','홈',1,active=='home'],['setup','시험 관리',isT(),inWS],['admin','관리자 설정',isAdmin(),active=='admin']].filter(x=>x[2]).map(([k,l,,on])=>`<a href="#/${k}" class="${on?'on':''}">${l}</a>`).join('');
- const wsb=inWS?`<div class="ws noprint"><div class="row"><b>시험</b><select id="wsx">${mine().map(x=>`<option value="${x.id}" ${x.id==ex.id?'selected':''}>${esc(exTitle(x))}</option>`).join('')}</select><button class="btn s sm" id="wsnew">+ 새 시험</button></div><div class="tb">${WS.map(([k,l])=>`<a href="#/${k}" class="${k==active?'on':''}">${l}</a>`).join('')}</div></div>`:'';
+ const wsb=inWS?`<div class="ws noprint"><div class="row"><b>시험</b><select id="wsx">${mine().map(x=>`<option value="${x.id}" ${x.id==ex.id?'selected':''}>${esc(exTitle(x)||'새 시험')}</option>`).join('')}</select><button class="btn s sm" id="wsnew">+ 새 시험</button></div><div class="tb">${WS.map(([k,l])=>`<a href="#/${k}" class="${k==active?'on':''}">${l}</a>`).join('')}</div></div>`:'';
  const rl=user.local?'이 기기에서만 사용':isAdmin()?'관리자':role;
  return `<header class="top"><a class="brand" href="#/home"><i>채움</i>OMR</a><nav>${nav}</nav><div class="row"><span class="mut">${esc(user.email||'오프라인')}</span><span class="chip">${esc(rl)}</span><button class="btn s sm" id="lo">${user.local?'나가기':'로그아웃'}</button></div></header>${wsb}<main>${inner}</main>`}
 function mount(html,active){$('#app').innerHTML=shell(active,html);$('#lo').onclick=logout;if($('#wsx')){$('#wsx').onchange=ev=>{useExam(ev.target.value);save();render()};$('#wsnew').onclick=()=>{const n=newExam();db.exams.push(n);useExam(n.id);save();if(page=='setup')render();else go('setup')}}}

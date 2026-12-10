@@ -43,11 +43,18 @@ service cloud.firestore {
         allow write: if isExamTeacher();
       }
 
+      // 종이 OMR을 이미 제출한 학생(이메일·학번 이름의 문서): 담당 교사만 쓰고, 본인은 자기 문서만 읽음
+      match /paper/{pid} {
+        allow get: if signedIn() && (pid == me() || pid == userDoc().get('hak', '_none') || isExamTeacher());
+        allow list: if isExamTeacher();
+        allow write: if isExamTeacher();
+      }
+
       // 제출: 학생은 자기 이메일 이름의 문서를 한 번만 만들 수 있고, 수정·삭제는 담당 교사만
       match /subs/{sid} {
         allow read: if signedIn() && (sid == me() || isExamTeacher());
         allow list: if isExamTeacher();
-        allow create: if signedIn() && ((sid == me() && request.resource.data.email == me() && exam().published == true && eligible()) || isExamTeacher());
+        allow create: if signedIn() && ((sid == me() && request.resource.data.email == me() && exam().published == true && eligible() && !exists(/databases/$(database)/documents/exams/$(eid)/paper/$(me())) && !exists(/databases/$(database)/documents/exams/$(eid)/paper/$(userDoc().get('hak', '_none')))) || isExamTeacher());
         allow update, delete: if isExamTeacher();
       }
     }

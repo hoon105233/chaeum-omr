@@ -2,18 +2,54 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
-    function isAdmin() { return signedIn() && request.auth.token.email == 'hoon105233@pess.cnehs.kr'; }
-    // 사용자 역할: 본인은 자기 문서를 읽고, 처음 한 번 '학생'으로만 만들 수 있음. 바꾸는 건 관리자만.
+    function me() { return request.auth.token.email; }
+    function isAdmin() { return signedIn() && me() == 'hoon105233@pess.cnehs.kr'; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(me())).data; }
+    function isTeacher() { return signedIn() && exists(/databases/$(database)/documents/users/$(me())) && userDoc().role in ['교사', '교사&학생']; }
+
+    // 사용자 역할: 본인은 자기 문서를 읽고, 처음 한 번 '학생'으로만 만들 수 있음.
+    // 역할은 관리자만 바꾸고, 본인은 학번(hak)만 바꿀 수 있음.
     match /users/{email} {
-      allow read: if isAdmin() || (signedIn() && request.auth.token.email == email);
-      allow create: if signedIn() && request.auth.token.email == email && request.resource.data.role == '학생';
-      allow update: if isAdmin() || (signedIn() && request.auth.token.email == email && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hak']));
+      allow read: if isAdmin() || (signedIn() && me() == email);
+      allow create: if signedIn() && me() == email && request.resource.data.role == '학생';
+      allow update: if isAdmin() || (signedIn() && me() == email && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hak']));
       allow delete: if isAdmin();
     }
+
     // 과목·과목코드·담당 교사: 로그인한 사람은 읽기, 관리자만 쓰기
     match /config/{doc} {
       allow read: if signedIn();
       allow write: if isAdmin();
+    }
+
+    // 시험 공개 정보(정답·채점기준은 올리지 않음)
+    match /exams/{eid} {
+      function exam() { return get(/databases/$(database)/documents/exams/$(eid)).data; }
+      function isExamTeacher() { return isAdmin() || (signedIn() && (exam().owner == me() || me() in exam().teachers)); }
+      function eligible() {
+        return !exam().rosterOn
+          || exists(/databases/$(database)/documents/exams/$(eid)/roster/$(me()))
+          || exists(/databases/$(database)/documents/exams/$(eid)/roster/$(userDoc().get('hak', '_none')));
+      }
+
+      allow read: if signedIn() && (resource.data.published == true || isAdmin() || resource.data.owner == me() || me() in resource.data.teachers);
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.owner == me() && me() in request.resource.data.teachers);
+      allow update, delete: if isAdmin() || (signedIn() && (resource.data.owner == me() || me() in resource.data.teachers));
+
+      // 응시 대상 명단: 본인(이메일·학번) 문서만 학생이 읽을 수 있고, 전체는 담당 교사만
+      match /roster/{rid} {
+        allow get: if signedIn() && (rid == me() || rid == userDoc().get('hak', '_none') || isExamTeacher());
+        allow list: if isExamTeacher();
+        allow write: if isExamTeacher();
+      }
+
+      // 제출: 학생은 자기 이메일 이름의 문서를 한 번만 만들 수 있고, 수정·삭제는 담당 교사만
+      match /subs/{sid} {
+        allow read: if signedIn() && (sid == me() || isExamTeacher());
+        allow list: if isExamTeacher();
+        allow create: if signedIn() && ((sid == me() && request.resource.data.email == me() && exam().published == true && eligible()) || isExamTeacher());
+        allow update, delete: if isExamTeacher();
+      }
     }
   }
 }

@@ -120,7 +120,7 @@ let db=JSON.parse(LS['omr.db']||'null');
 if(!db){db={exams:[],cur:null,view:'both',users:{},subjects:[]};try{const o=JSON.parse(LS['omr.exam']||'null');if(o){const e=Object.assign(newExam(),o);e.key=o.key||(o.sets&&o.sets.A)||e.key;delete e.sets;e.roster=(o.roster||[]).map(x=>typeof x=='string'?{id:x}:x);e.subs=JSON.parse(LS['omr.subs']||'[]');e.ord=JSON.parse(LS['omr.ord']||'{}');e.examName=String(e.examName||'').replace(/고사$/,'');db.exams.push(e);db.cur=e.id}}catch(_){}}
 let ex=null,subs=[],ord={};
 const useExam=id=>{ex=db.exams.find(x=>x.id==id)||null;db.cur=ex?ex.id:null;if(ex){ex.subs=ex.subs||[];ex.ord=ex.ord||{};ex.log=ex.log||[];ex.crit=ex.crit||{};subs=ex.subs;ord=ex.ord}else{subs=[];ord={}}};
-const save=()=>{try{LS['omr.db']=JSON.stringify(db)}catch(e){alert('저장 공간이 부족합니다. 결과 보관 파일을 저장한 뒤 이 시험을 지워 주세요.')}try{TX.kick()}catch(_){}};
+const save=()=>{try{LS['omr.db']=JSON.stringify(db)}catch(e){alert('저장 공간이 부족합니다. 결과 보관 파일을 저장한 뒤 이 시험을 지워 주세요.')}try{TX.mark()}catch(_){}};
 useExam(db.cur||(db.exams[0]&&db.exams[0].id));
 const exTitle=e=>e.title||(e.subject?`${e.subject} ${e.examName?e.examName+'고사':''}`.trim():'');
 /* ---------- auth / roles ---------- */
@@ -198,6 +198,7 @@ const TX={busy:0,again:0,tm:null,st:'',
  base(e){const o=Object.assign({},e);delete o.subs;delete o.kdr;delete o.remote;return TX.js(o)},
  say(m,bad){TX.st=m;const el=document.getElementById('txs');if(el){el.textContent=m;el.style.color=bad?'#C62828':''}},
  root(){return fbDb.collection('tx').doc(user.email).collection('exams')},
+ mark(){if(!FSV()||TX.busy)return;TX.dty=1;TX.say('● 서버에 올리기 (저장 안 된 변경 있음)')},
  kick(ms){if(!FSV())return;clearTimeout(TX.tm);TX.tm=setTimeout(()=>TX.sync(),ms||2500)},
  raw(){try{LS['omr.db']=JSON.stringify(db)}catch(_){}},
  async delCol(c){const q=await c.get();let b=fbDb.batch(),n=0;for(const d of q.docs){b.delete(d.ref);if(++n>=400){await b.commit();b=fbDb.batch();n=0}}if(n)await b.commit()},
@@ -208,7 +209,7 @@ const TX={busy:0,again:0,tm:null,st:'',
  async pushKdr(e){const c=TX.root().doc(e.id).collection('kdr'),q=await c.get(),have=new Set(q.docs.map(d=>d.id)),K=e.kdr||{};for(const k of Object.keys(K))await c.doc(k).set({v:K[k]});for(const k of have)if(!(k in K))await c.doc(k).delete()},
  same(a,b){return TX.js(a)==TX.js(b)},
  async sync(){
-  if(!FSV())return;if(TX.busy){TX.again=1;return}TX.busy=1;TX.say('동기화 중…');let applied=0,dirty=0;
+  if(!FSV())return;if(TX.busy){TX.again=1;return}TX.busy=1;TX.say('서버와 맞추는 중…');let applied=0,dirty=0;
   try{
    db._k=db._k||[];
    const qs=await TX.root().get(),S={};qs.docs.forEach(d=>S[d.id]=d.data());
@@ -252,14 +253,13 @@ const TX={busy:0,again:0,tm:null,st:'',
     if((e.published||e._pub)&&mh!=e._mh){const r=await srvPush(e);if(r===true){e._mh=mh;e._pub=!!e.published;dirty=1}}
    }
    if(dirty)TX.raw();
-   TX.say('동기화됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+   TX.dty=0;TX.last=Date.now();TX.say('서버에 올림 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
    if(applied){useExam(db.cur&&db.exams.some(x=>x.id==db.cur)?db.cur:(mine()[0]||{}).id);const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&['home','archive','setup','print'].includes(page))render()}
-  }catch(err){TX.say('동기화 실패 ('+(err.code||err.message||'')+') · 눌러서 다시 시도',1)}
-  finally{TX.busy=0;if(TX.again){TX.again=0;TX.kick(800)}}
+  }catch(err){TX.say('서버에 올리지 못함 ('+(err.code||err.message||'')+') · 눌러서 다시 시도',1)}
+  finally{TX.busy=0;if(TX.again){TX.again=0;TX.mark()}}
  }};
-window.addEventListener('online',()=>TX.kick(500));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)TX.kick(300)});
-setInterval(()=>{if(!document.hidden)TX.sync()},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(TX.last||0)>300000)TX.sync()});
+setInterval(()=>{if(!document.hidden&&Date.now()-(TX.last||0)>600000)TX.sync()},120000);
 /* ---------- router ---------- */
 let page='home';
 function go(p){location.hash='#/'+p}
@@ -276,7 +276,7 @@ const WS=[['setup','① 시험 설정'],['print','② OMR 인쇄'],['scan','③ 
 function shell(active,inner){const inWS=isT()&&WS.some(x=>x[0]==active)&&ex&&!ex.remote;const nav=[['home','홈',1,active=='home'],['setup','시험 관리',isT(),inWS],['admin','관리자 설정',isAdmin(),active=='admin']].filter(x=>x[2]).map(([k,l,,on])=>`<a href="#/${k}" class="${on?'on':''}">${l}</a>`).join('');
  const wsb=inWS?`<div class="ws noprint"><div class="row"><b>시험</b><select id="wsx">${mine().map(x=>`<option value="${x.id}" ${x.id==ex.id?'selected':''}>${esc(exTitle(x)||'새 시험')}</option>`).join('')}</select><button class="btn s sm" id="wsnew">+ 새 시험</button></div><div class="tb">${WS.map(([k,l])=>`<a href="#/${k}" class="${k==active?'on':''}">${l}</a>`).join('')}</div></div>`:'';
  const rl=user.local?'이 기기에서만 사용':isAdmin()?'관리자':role;
- return `<header class="top"><a class="brand" href="#/home"><i>채움</i>OMR</a><nav>${nav}</nav><div class="row"><span class="mut">${esc(user.email||'오프라인')}</span>${user.local?'':'<button class="btn s sm" id="txs" title="내 시험을 서버에 자동으로 보관하고 다른 기기와 맞춥니다. 누르면 지금 동기화합니다.">'+esc(TX.st||'동기화')+'</button>'}<span class="chip">${esc(rl)}</span><button class="btn s sm" id="lo">${user.local?'나가기':'로그아웃'}</button></div></header>${wsb}<main>${inner}</main>`}
+ return `<header class="top"><a class="brand" href="#/home"><i>채움</i>OMR</a><nav>${nav}</nav><div class="row"><span class="mut">${esc(user.email||'오프라인')}</span>${user.local?'':'<button class="btn s sm" id="txs" title="지금 저장된 내용을 서버에 올리고, 다른 기기에서 올린 내용도 가져옵니다. 자동으로는 로그인할 때와 10분마다 한 번씩만 합니다.">'+esc(TX.st||'서버에 올리기')+'</button>'}<span class="chip">${esc(rl)}</span><button class="btn s sm" id="lo">${user.local?'나가기':'로그아웃'}</button></div></header>${wsb}<main>${inner}</main>`}
 function mount(html,active){$('#app').innerHTML=shell(active,html);$('#lo').onclick=logout;if($('#txs'))$('#txs').onclick=()=>TX.sync();if($('#wsx')){$('#wsx').onchange=ev=>{useExam(ev.target.value);save();render()};$('#wsnew').onclick=()=>{const n=newExam();db.exams.push(n);useExam(n.id);save();if(page=='setup')render();else go('setup')}}}
 /* ---------- login ---------- */
 function pLogin(app){app.innerHTML=`<div class="login"><div style="max-width:460px;display:flex;flex-direction:column;gap:18px"><div class="brand"><i>채움</i>채움 OMR</div><h1 style="font-size:40px;line-height:1.25">답안은 마킹하고,<br>채점은 알아서</h1><p class="mut" style="font-size:16px;line-height:1.6;margin:0">종이 시험은 교사가 스캔해 판독하고, 학생은 화면에서 종이와 똑같은 OMR에 마킹해요. 서술형은 교사가 익명으로 채점합니다.</p>

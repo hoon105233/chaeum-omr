@@ -120,7 +120,7 @@ let db=JSON.parse(LS['omr.db']||'null');
 if(!db){db={exams:[],cur:null,view:'both',users:{},subjects:[]};try{const o=JSON.parse(LS['omr.exam']||'null');if(o){const e=Object.assign(newExam(),o);e.key=o.key||(o.sets&&o.sets.A)||e.key;delete e.sets;e.roster=(o.roster||[]).map(x=>typeof x=='string'?{id:x}:x);e.subs=JSON.parse(LS['omr.subs']||'[]');e.ord=JSON.parse(LS['omr.ord']||'{}');e.examName=String(e.examName||'').replace(/고사$/,'');db.exams.push(e);db.cur=e.id}}catch(_){}}
 let ex=null,subs=[],ord={};
 const useExam=id=>{ex=db.exams.find(x=>x.id==id)||null;db.cur=ex?ex.id:null;if(ex){ex.subs=ex.subs||[];ex.ord=ex.ord||{};ex.log=ex.log||[];ex.crit=ex.crit||{};subs=ex.subs;ord=ex.ord}else{subs=[];ord={}}};
-const save=()=>{try{LS['omr.db']=JSON.stringify(db)}catch(e){alert('저장 공간이 부족합니다. 결과 보관 파일을 저장한 뒤 이 시험을 지워 주세요.')}};
+const save=()=>{try{LS['omr.db']=JSON.stringify(db)}catch(e){alert('저장 공간이 부족합니다. 결과 보관 파일을 저장한 뒤 이 시험을 지워 주세요.')}try{TX.kick()}catch(_){}};
 useExam(db.cur||(db.exams[0]&&db.exams[0].id));
 const exTitle=e=>e.title||(e.subject?`${e.subject} ${e.examName?e.examName+'고사':''}`.trim():'');
 /* ---------- auth / roles ---------- */
@@ -133,7 +133,7 @@ async function onUser(u){if(!u){if(user&&!user.local){user=null;LS.removeItem('o
  user={email:u.email,name:u.displayName||u.email};LS['omr.user']=JSON.stringify(user);
  try{const ref=fbDb.collection('users').doc(u.email),d=await ref.get();if(d.exists)role=d.data().role||'학생';else{await ref.set({role:'학생',name:user.name,created:Date.now()});role='학생'}LS['omr.role']=role}catch(e){}
  try{const s=await fbDb.collection('config').doc('subjects').get();if(s.exists){db.subjects=s.data().list||[];save()}}catch(e){}
- render()}
+ render();TX.sync()}
 function authStart(){if(!fbInit())return;try{firebase.auth().onAuthStateChanged(onUser)}catch(e){}}
 async function login(){if(!fbInit())return alert('인터넷에 연결되어야 Google 로그인을 할 수 있습니다. 연결이 어려우면 아래 “이 기기에서만 사용”을 눌러 주세요.');
  try{await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){if(e.code!='auth/popup-closed-by-user')alert('로그인에 실패했습니다: '+(e.code||e.message))}}
@@ -190,6 +190,76 @@ async function srvPull(){
    else if(LS[k]){LS['omr.draft.'+m.id+'.'+user.email]=LS[k];LS.removeItem(k);ma=blank()}}
   db.exams=db.exams.filter(e=>!e.remote||live.has(e.id));save()}catch(err){}}
 const autoPull=(all)=>{if(!FSV()||!isT())return;const L=all?mine().filter(e=>e.published):(ex&&!ex.remote&&ex.published?[ex]:[]);L.forEach(e=>{if(Date.now()-(pulledAt[e.id]||0)<20000)return;srvSubs(e).then(n=>{if(n>0&&['home','archive','grade'].includes(page))render()})})};
+/* ---------- 기기 간 동기화: 내 모든 시험을 내 계정 서버에 자동 보관 ---------- */
+const TX={busy:0,again:0,tm:null,st:'',
+ hs(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h+'.'+s.length},
+ canon(v){if(Array.isArray(v))return v.map(x=>TX.canon(x));if(v&&typeof v=='object'){const o={};Object.keys(v).sort().forEach(k=>{if(k[0]!='_'&&v[k]!==undefined)o[k]=TX.canon(v[k])});return o}return v},
+ js(o){return JSON.stringify(TX.canon(o))},
+ base(e){const o=Object.assign({},e);delete o.subs;delete o.kdr;delete o.remote;return TX.js(o)},
+ say(m,bad){TX.st=m;const el=document.getElementById('txs');if(el){el.textContent=m;el.style.color=bad?'#C62828':''}},
+ root(){return fbDb.collection('tx').doc(user.email).collection('exams')},
+ kick(ms){if(!FSV())return;clearTimeout(TX.tm);TX.tm=setTimeout(()=>TX.sync(),ms||2500)},
+ raw(){try{LS['omr.db']=JSON.stringify(db)}catch(_){}},
+ async delCol(c){const q=await c.get();let b=fbDb.batch(),n=0;for(const d of q.docs){b.delete(d.ref);if(++n>=400){await b.commit();b=fbDb.batch();n=0}}if(n)await b.commit()},
+ async wipe(id){const r=TX.root().doc(id);const sq=await r.collection('subs').get();for(const d of sq.docs){await TX.delCol(d.ref.collection('img'));await d.ref.delete()}await TX.delCol(r.collection('kdr'));await r.delete()},
+ async pushImgs(e,l){try{const ks=await SC.keysOf(l.id+':');for(const k of ks){const b=await SC.get(k);if(b)await TX.root().doc(e.id).collection('subs').doc(l.id).collection('img').doc(k.replace(/[\/]/g,'_')).set({k,v:await blobToURL(b)})}l._ip=1}catch(_){}},
+ async pullImgs(e,id){try{const q=await TX.root().doc(e.id).collection('subs').doc(id).collection('img').get();for(const d of q.docs){const x=d.data();if(x.k&&x.v&&!(await SC.get(x.k)))await SC.put(x.k,await (await fetch(x.v)).blob())}}catch(_){}},
+ async pullKdr(e){const q=await TX.root().doc(e.id).collection('kdr').get(),o={};q.docs.forEach(d=>o[d.id]=d.data().v);e.kdr=o},
+ async pushKdr(e){const c=TX.root().doc(e.id).collection('kdr'),q=await c.get(),have=new Set(q.docs.map(d=>d.id)),K=e.kdr||{};for(const k of Object.keys(K))await c.doc(k).set({v:K[k]});for(const k of have)if(!(k in K))await c.doc(k).delete()},
+ same(a,b){return TX.js(a)==TX.js(b)},
+ async sync(){
+  if(!FSV())return;if(TX.busy){TX.again=1;return}TX.busy=1;TX.say('동기화 중…');let applied=0,dirty=0;
+  try{
+   db._k=db._k||[];
+   const qs=await TX.root().get(),S={};qs.docs.forEach(d=>S[d.id]=d.data());
+   const L=()=>db.exams.filter(x=>!x.remote&&(!x.owner||x.owner==user.email||x._sy));
+   for(const id of Object.keys(S))if(db._k.includes(id)&&!L().some(x=>x.id==id)&&!db.exams.some(x=>x.id==id&&!x.remote)){await TX.wipe(id);delete S[id];db._k=db._k.filter(x=>x!=id);dirty=1}
+   for(const e of L().slice())if(db._k.includes(e.id)&&!S[e.id]&&e._sy){try{await delImgs(e)}catch(_){}db.exams=db.exams.filter(x=>x!=e);db._k=db._k.filter(x=>x!=e.id);applied=1;dirty=1}
+   const ids=new Set([...Object.keys(S),...L().map(x=>x.id)]);
+   for(const id of ids){
+    let e=db.exams.find(x=>x.id==id&&!x.remote),s=S[id];if(!e&&!s)continue;
+    if(!e){const o=JSON.parse(s.d);db.exams=db.exams.filter(x=>!(x.remote&&x.id==id));e=Object.assign(newExam(),o,{subs:[],kdr:{}});e.owner=e.owner||user.email;db.exams.push(e);e._sy=1;e._u=s.u;e._h=s.h;e._k=[];e._kh=s.kh;db._k.includes(id)||db._k.push(id);await TX.pullKdr(e);
+     const sq=await TX.root().doc(id).collection('subs').get();for(const d of sq.docs){const x=d.data(),o2=JSON.parse(x.d);o2._u=x.u;o2._h=x.h;o2._sy=1;e.subs.push(o2);e._k.push(o2.id);if(o2.im)await TX.pullImgs(e,o2.id)}e._su=s.su||0;applied=1;dirty=1;continue}
+    e.subs=e.subs||[];e._k=e._k||[];e.owner=e.owner||user.email;
+    /* 시험 본문 */
+    const bs=TX.base(e),bh=TX.hs(bs),changed=bh!=e._h;let exDoc=null;
+    if(s&&s.u>(e._u||0)&&s.h!=e._h&&!changed){const o=JSON.parse(s.d);Object.keys(e).forEach(k=>{if(k!='subs'&&k!='kdr'&&k[0]!='_'&&!(k in o))delete e[k]});Object.assign(e,o);e._h=s.h;e._u=s.u;applied=1;dirty=1}
+    /* 그림 정답 */
+    const kh=TX.hs(TX.js(e.kdr||{})),lk=kh!=e._kh;
+    if(s&&s.kh&&s.kh!=e._kh&&!lk){await TX.pullKdr(e);e._kh=s.kh;applied=1;dirty=1}
+    else if(lk){await TX.pushKdr(e);e._kh=kh;dirty=1}
+    /* 학생 성적 */
+    let sChg=0,sd={};
+    if(s&&(s.su||0)!=(e._su||0)){const sq=await TX.root().doc(id).collection('subs').get();sq.docs.forEach(d=>sd[d.id]=d.data());
+     for(const sid of Object.keys(sd)){const x=sd[sid],l=e.subs.find(y=>y.id==sid);
+      if(!l){if(!e._k.includes(sid)){const o2=JSON.parse(x.d);o2._u=x.u;o2._h=x.h;o2._sy=1;e.subs.push(o2);e._k.push(sid);if(o2.im)await TX.pullImgs(e,sid);applied=1;dirty=1}}
+      else if(x.u>(l._u||0)&&x.h!=l._h&&TX.hs(TX.js(l))==l._h){const o2=JSON.parse(x.d),i=e.subs.indexOf(l);o2._u=x.u;o2._h=x.h;o2._sy=1;o2._ip=l._ip;e.subs[i]=o2;if(o2.im)await TX.pullImgs(e,sid);applied=1;dirty=1}}
+     for(const l of e.subs.slice())if(l._sy&&e._k.includes(l.id)&&!sd[l.id]){e.subs.splice(e.subs.indexOf(l),1);e._k=e._k.filter(z=>z!=l.id);try{await SC.delPrefix(l.id+':')}catch(_){}applied=1;dirty=1}
+     e._su=s.su||0}
+    else if(s){const sq=await TX.root().doc(id).collection('subs').get();sq.docs.forEach(d=>sd[d.id]={u:d.data().u})}
+    for(const l of e.subs){const t=TX.js(l),h=TX.hs(t);if(h!=l._h||!l._sy){if(new Blob([t]).size>900000){delete l.dr;}const t2=TX.js(l);l._u=Date.now();await TX.root().doc(id).collection('subs').doc(l.id).set({d:t2,u:l._u,h:TX.hs(t2)});l._h=TX.hs(t2);l._sy=1;sChg=1;dirty=1}
+     if(l.im&&!l._ip){await TX.pushImgs(e,l);dirty=1}
+     if(!e._k.includes(l.id))e._k.push(l.id)}
+    const have=new Set(e.subs.map(z=>z.id));
+    for(const sid of Object.keys(sd))if(!have.has(sid)&&e._k.includes(sid)){await TX.delCol(TX.root().doc(id).collection('subs').doc(sid).collection('img'));await TX.root().doc(id).collection('subs').doc(sid).delete();e._k=e._k.filter(z=>z!=sid);sChg=1;dirty=1}
+    e._k=e._k.filter(z=>have.has(z));
+    /* 서버의 시험 본문 문서 */
+    if(changed||!s||sChg||!e._sy){const t=TX.base(e);if(changed||!s)e._u=Date.now();if(sChg){e._su=Date.now()}
+     await TX.root().doc(id).set({d:t,u:e._u||Date.now(),h:TX.hs(t),kh:e._kh||'',su:e._su||0});e._h=TX.hs(t);e._sy=1;dirty=1}
+    if(!db._k.includes(id))db._k.push(id);
+    /* 학생에게 보이는 공개 정보 */
+    const mh=TX.hs(JSON.stringify([e.title,e.school,e.year,e.term,e.examName,e.subject,e.scode,perTxt(e),e.pStart,e.pEnd,e.online,e.nC,e.nS,e.nE,e.published,(e.roster||[]).map(x=>x.id)]));
+    if((e.published||e._pub)&&mh!=e._mh){const r=await srvPush(e);if(r===true){e._mh=mh;e._pub=!!e.published;dirty=1}}
+   }
+   if(dirty)TX.raw();
+   TX.say('동기화됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}));
+   if(applied){useExam(db.cur&&db.exams.some(x=>x.id==db.cur)?db.cur:(mine()[0]||{}).id);const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&['home','archive','setup','print'].includes(page))render()}
+  }catch(err){TX.say('동기화 실패 ('+(err.code||err.message||'')+') · 눌러서 다시 시도',1)}
+  finally{TX.busy=0;if(TX.again){TX.again=0;TX.kick(800)}}
+ }};
+window.addEventListener('online',()=>TX.kick(500));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)TX.kick(300)});
+setInterval(()=>{if(!document.hidden)TX.sync()},45000);
 /* ---------- router ---------- */
 let page='home';
 function go(p){location.hash='#/'+p}
@@ -206,8 +276,8 @@ const WS=[['setup','① 시험 설정'],['print','② OMR 인쇄'],['scan','③ 
 function shell(active,inner){const inWS=isT()&&WS.some(x=>x[0]==active)&&ex&&!ex.remote;const nav=[['home','홈',1,active=='home'],['setup','시험 관리',isT(),inWS],['admin','관리자 설정',isAdmin(),active=='admin']].filter(x=>x[2]).map(([k,l,,on])=>`<a href="#/${k}" class="${on?'on':''}">${l}</a>`).join('');
  const wsb=inWS?`<div class="ws noprint"><div class="row"><b>시험</b><select id="wsx">${mine().map(x=>`<option value="${x.id}" ${x.id==ex.id?'selected':''}>${esc(exTitle(x)||'새 시험')}</option>`).join('')}</select><button class="btn s sm" id="wsnew">+ 새 시험</button></div><div class="tb">${WS.map(([k,l])=>`<a href="#/${k}" class="${k==active?'on':''}">${l}</a>`).join('')}</div></div>`:'';
  const rl=user.local?'이 기기에서만 사용':isAdmin()?'관리자':role;
- return `<header class="top"><a class="brand" href="#/home"><i>채움</i>OMR</a><nav>${nav}</nav><div class="row"><span class="mut">${esc(user.email||'오프라인')}</span><span class="chip">${esc(rl)}</span><button class="btn s sm" id="lo">${user.local?'나가기':'로그아웃'}</button></div></header>${wsb}<main>${inner}</main>`}
-function mount(html,active){$('#app').innerHTML=shell(active,html);$('#lo').onclick=logout;if($('#wsx')){$('#wsx').onchange=ev=>{useExam(ev.target.value);save();render()};$('#wsnew').onclick=()=>{const n=newExam();db.exams.push(n);useExam(n.id);save();if(page=='setup')render();else go('setup')}}}
+ return `<header class="top"><a class="brand" href="#/home"><i>채움</i>OMR</a><nav>${nav}</nav><div class="row"><span class="mut">${esc(user.email||'오프라인')}</span>${user.local?'':'<button class="btn s sm" id="txs" title="내 시험을 서버에 자동으로 보관하고 다른 기기와 맞춥니다. 누르면 지금 동기화합니다.">'+esc(TX.st||'동기화')+'</button>'}<span class="chip">${esc(rl)}</span><button class="btn s sm" id="lo">${user.local?'나가기':'로그아웃'}</button></div></header>${wsb}<main>${inner}</main>`}
+function mount(html,active){$('#app').innerHTML=shell(active,html);$('#lo').onclick=logout;if($('#txs'))$('#txs').onclick=()=>TX.sync();if($('#wsx')){$('#wsx').onchange=ev=>{useExam(ev.target.value);save();render()};$('#wsnew').onclick=()=>{const n=newExam();db.exams.push(n);useExam(n.id);save();if(page=='setup')render();else go('setup')}}}
 /* ---------- login ---------- */
 function pLogin(app){app.innerHTML=`<div class="login"><div style="max-width:460px;display:flex;flex-direction:column;gap:18px"><div class="brand"><i>채움</i>채움 OMR</div><h1 style="font-size:40px;line-height:1.25">답안은 마킹하고,<br>채점은 알아서</h1><p class="mut" style="font-size:16px;line-height:1.6;margin:0">종이 시험은 교사가 스캔해 판독하고, 학생은 화면에서 종이와 똑같은 OMR에 마킹해요. 서술형은 교사가 익명으로 채점합니다.</p>
  <ol class="mut" style="line-height:1.9;margin:0;padding-left:20px"><li>교사가 종이 답안을 펴스캔으로 올려 판독</li><li>학생은 종이 같은 OMR에 온라인 마킹</li><li>서술형은 이름 없이, 순서 섞어서 1문항씩 채점</li></ol></div>

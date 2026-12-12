@@ -22,6 +22,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // 기기 간 동기화: 내 모든 시험·성적·정답은 내 계정만 읽고 쓸 수 있음
+    match /tx/{email}/{document=**} {
+      allow read, write: if signedIn() && me() == email;
+    }
+
     // 시험 공개 정보(정답·채점기준은 올리지 않음)
     match /exams/{eid} {
       function exam() { return get(/databases/$(database)/documents/exams/$(eid)).data; }

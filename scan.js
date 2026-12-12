@@ -75,7 +75,7 @@ SC.otsu=a=>{const v=a.filter(x=>x>=0).sort((p,q)=>p-q);if(v.length<6||v[v.length
 SC.readPage=(wc,T)=>{const m=SC.measure(wc),res={flags:[],c:[],info:{},ab:undefined};
  const G0=SC.fit(m,T.choice.flat(),{R:24,st:3,sub:2});res.g0=G0;const blk={};T.choice.forEach((r,q)=>{const k=(q>=20?4:0)+Math.floor((q%20)/5);(blk[k]=blk[k]||[]).push(...r)});const sft={};for(const k in blk)sft[k]=[G0,SC.fit(m,blk[k],{pre:[G0],R:5,st:1,scx:[.97,1,1.03],scy:[1]})];
  const CH=T.choice.map((r,q)=>{const o=sft[(q>=20?4:0)+Math.floor((q%20)/5)];return r.map(p=>SC.ap(o,p))});const cs=CH.map(r=>r.map(p=>m(p))),all=cs.flat();const thr=SC.otsu(all);res.thr=thr;
- const code=T.code.map(p=>m(p,1.8,1.8)>.5?'1':'0').join('');const dist=s=>[...s].reduce((a,c,i)=>a+(c!=code[i]?1:0),0);res.code=code;
+ const ct=SC.fit(m,T.code,{pre:[G0],R:14,st:2,scx:[.94,1,1.06],scy:[.96,1,1.04]}),cv8=T.code.map(p=>{const q=SC.ap([G0,ct],p);let b=0;for(const [a,c] of [[0,0],[1.5,0],[-1.5,0],[0,1.5],[0,-1.5]])b=Math.max(b,m({...q,x:q.x+a,y:q.y+c},1.8,1.8));return b}),ctr=SC.otsu(cv8),code=cv8.map(v=>v>Math.min(.5,Math.max(.3,ctr))?'1':'0').join('');res.cv8=cv8;const dist=s=>[...s].reduce((a,c,i)=>a+(c!=code[i]?1:0),0);res.code=code;
  const d1=dist('10110010'),d2=dist('10110011');res.page=Math.min(d1,d2)<=2?(d1<=d2?1:2):0;
  T.choice.forEach((r,q)=>{const s=cs[q],mx=Math.max(...s),srt=[...s].sort((a,b)=>b-a),lt=thr*.78,on=s.map((v,i)=>v>thr||(v>lt&&v>.32&&v==mx&&mx-srt[1]>=.1)?i:-1).filter(i=>i>=0);
   if(on.length==1){res.c[q]=on[0]+1;const o2=s.filter((v,i)=>i!=on[0]).reduce((a,b)=>Math.max(a,b),0);if(o2>thr-.12&&o2>.4)res.flags.push({q,why:'다른 칸에도 흔적이 있어요',cands:[on[0]+1,s.indexOf(o2)+1]})}

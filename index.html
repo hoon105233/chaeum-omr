@@ -70,8 +70,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=num
 /* ---- sheet renderer (디자인 시안과 동일 레이아웃) ---- */
 const SB=(on,cls='')=>`<i class="b ${cls} ${on?'on':''}">`;
 function bars(){let x=[];for(let i=0;i<10;i++)x.push(22+27*i);for(let i=0;i<5;i++)x.push(343+23*i);for(let i=0;i<5;i++)x.push(497+23*i);x.push(1158);return x.map(v=>`<span class="bar" style="left:${v}px"></span>`).join('')+'<span class="bl" style="position:absolute;left:22px;bottom:34px;width:8px;height:16px;background:#1B1430"></span>'}
-const code=s=>s.split('').map(c=>`<span class="cs" style="width:9px;height:9px;border:1px solid #1B1430;background:${c=='1'?'#1B1430':'#fff'}"></span>`).join('');
-function codeBox(n){return `<div style="position:absolute;right:28px;bottom:14px;display:flex;align-items:center;gap:6px;font-size:9px">시트 코드 · ${n}쪽<span style="display:flex;gap:3px">${code(n==1?'10110010':'10110011')}</span></div>`}
+const code=s=>s.split('').map(c=>`<span class="cs" style="width:12px;height:12px;border:1.5px solid #1B1430;background:${c=='1'?'#1B1430':'#fff'}"></span>`).join('');
+function codeBox(n){return `<div style="position:absolute;right:28px;bottom:14px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700">시트 코드 · ${n==1?'1쪽 (앞면)':'2쪽 (뒷면)'}<span style="display:flex;gap:4px">${code(n==1?'10110010':'01001101')}</span></div>`}
 function front(a,ia,prn){const bi=ia||!!a.rv;const e=prn?{...ex,year:'',term:'',examName:'',subject:''}:ex,i=a.info;const fld=(k,w,lab)=>ia?`<input data-f="${k}" value="${esc(i[k]||'')}" style="width:${w}px" aria-label="${lab}">`:`<span style="display:inline-block;width:${w}px;text-align:center;color:#1B1430">${esc(i[k]||'')}</span>`;
  let h=`<div class="sheet ${ia?'ia':''}" data-p="1">${bars()}
  <div style="position:absolute;left:37px;top:64px;width:244px;display:flex;flex-direction:column;gap:8px">
@@ -88,7 +88,7 @@ function front(a,ia,prn){const bi=ia||!!a.rv;const e=prn?{...ex,year:'',term:'',
   h+='</div></div>'});
  h+=`</div>
  <div style="display:flex;height:40px;flex:none;border-bottom:1.5px solid #6B46B8"><div class="lab" style="width:34px;font-size:10px;font-weight:700">결시</div>${['공 결','병 결','상 고','인정결','기 타'].map((x,k)=>`<div class="${ia?'hit':''}" ${ia?`data-ab="${k}"`:''} style="flex:1;width:auto;height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px"><span class="b ${i.ab==k?'on':''}"></span>${x}</div>`).join('')}</div>
- <div style="display:flex;height:84px;flex:none;border-bottom:1.5px solid #6B46B8"><div class="lab" style="width:24px;writing-mode:vertical-rl;text-orientation:upright;font-size:11px;font-weight:700;letter-spacing:.1em">유의사항</div><div style="flex:1;padding:6px 8px;font-size:10px;line-height:1.4;color:#1B1430">1. 선택형 답란은 반드시 컴퓨터용 사인펜 사용<br>2. 서술형 답란은 검정색 볼펜 사용 (붉은색 펜, 연필 사용 금지)</div></div>
+ <div style="display:flex;height:84px;flex:none;border-bottom:1.5px solid #6B46B8"><div class="lab" style="width:24px;writing-mode:vertical-rl;text-orientation:upright;font-size:11px;font-weight:700;letter-spacing:.1em">유의사항</div><div style="flex:1;padding:6px 8px;font-size:10px;line-height:1.4;color:#1B1430">1. 선택형 답란은 반드시 컴퓨터용 사인펜 사용<br>2. 서술형 답란은 검정색 볼펜 사용 (붉은색 펜, 연필 사용 금지)<br>3. 용지 위쪽의 검은 막대(판독선)와 모서리·아래쪽 표시는 가리거나 접거나 낙서하지 마세요</div></div>
  <div style="display:flex;flex:1;min-height:0"><div class="lab" style="width:24px;writing-mode:vertical-rl;text-orientation:upright;font-size:10px;font-weight:700">감독관확인</div><div style="width:76px;border-right:1px solid #6B46B8;padding:6px;font-size:10px;line-height:1.5;color:#1B1430;box-sizing:border-box">반 번호 표기를 확인 후 날인</div><div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:10px">서명 또는 날인</div></div></div>`;
  // 선택형
  const nC=e.nC,half=Math.ceil(nC/2)||1,rows=Math.max(half,20);
@@ -273,7 +273,7 @@ function render(){const p=(location.hash.replace('#/','')||'home').split('?')[0]
  const app=$('#app');app.innerHTML='';const h=PAGES[page](app);}
 let lastPage='';
 const WS=[['setup','① 시험 설정'],['print','② OMR 인쇄'],['scan','③ 종이 스캔'],['grade','④ 서답형 채점'],['archive','⑤ 결과·보관']];
-const VER='v36';
+const VER='v37';
 function shell(active,inner){const inWS=isT()&&WS.some(x=>x[0]==active)&&ex&&!ex.remote;const nav=[['home','홈',1,active=='home'],['setup','시험 관리',isT(),inWS],['admin','관리자 설정',isAdmin(),active=='admin']].filter(x=>x[2]).map(([k,l,,on])=>`<a href="#/${k}" class="${on?'on':''}">${l}</a>`).join('');
  const wsb=inWS?`<div class="ws noprint"><div class="row"><b>시험</b><select id="wsx">${mine().map(x=>`<option value="${x.id}" ${x.id==ex.id?'selected':''}>${esc(exTitle(x)||'새 시험')}</option>`).join('')}</select><button class="btn s sm" id="wsnew">+ 새 시험</button></div><div class="tb">${WS.map(([k,l])=>`<a href="#/${k}" class="${k==active?'on':''}">${l}</a>`).join('')}</div></div>`:'';
  const rl=user.local?'이 기기에서만 사용':isAdmin()?'관리자':role;
